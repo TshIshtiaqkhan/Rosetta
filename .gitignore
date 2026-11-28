@@ -1,0 +1,23 @@
+# C build artifacts
+*.o
+*.a
+*.so
+*.out
+/roseta
+/build/
+
+# Test and coverage output
+/coverage/
+*.gcda
+*.gcno
+*.gcov
+
+# Optional GUI dependencies and build output
+/gui/node_modules/
+/gui/dist/
+/gui/build/
+
+# Editor and OS files
+.DS_Store
+*.swp
+*.swo
