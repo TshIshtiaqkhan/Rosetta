@@ -1,4 +1,5 @@
 import hashlib
+import json
 import pathlib
 import subprocess
 import tempfile
@@ -29,14 +30,20 @@ def assert_valid_objects(root):
 
 def main():
     with tempfile.TemporaryDirectory(prefix="roseta-test-") as temporary:
+        help_output = run(temporary, "help").stdout
+        assert "roseta add <file>..." in help_output
+        assert "Example: roseta add notes.txt" in help_output
+        assert "roseta tree" in help_output and "Show project files" in help_output
         root = pathlib.Path(temporary) / "project"
-        run(temporary, "init", str(root))
+        assert "ready to save versions" in run(temporary, "init", str(root)).stdout
         first = root / "first.txt"
         duplicate = root / "duplicate.txt"
         first.write_text("same content\n", encoding="utf-8")
         duplicate.write_text("same content\n", encoding="utf-8")
-        run(root, "add", "first.txt", "duplicate.txt")
+        add_output = run(root, "add", "first.txt", "duplicate.txt").stdout
+        assert "ready to be saved in a snapshot" in add_output
         staged = run(root, "tree").stdout
+        assert "labels show which files" in staged
         assert "[staged] first.txt" in staged and "[staged] duplicate.txt" in staged
         index_lines = (root / ".roseta" / "index").read_text(encoding="utf-8").splitlines()
         assert [line.split(" ", 1)[1].split(" ", 1)[0] for line in index_lines] == ["66697273742e747874", "6475706c69636174652e747874"]
@@ -50,14 +57,31 @@ def main():
         index_lines = (root / ".roseta" / "index").read_text(encoding="utf-8").splitlines()
         staged_paths = [line.split(" ", 1)[1].split(" ", 1)[0] for line in index_lines]
         assert staged_paths == ["66697273742e747874", "6475706c69636174652e747874", "74686972642e747874"]
-        run(root, "commit", "-m", "first snapshot")
+        index_before_preview = (root / ".roseta" / "index").read_bytes()
+        head_before_preview = (root / ".roseta" / "refs" / "HEAD").read_bytes()
+        preview = run(root, "commit", "--dry-run", "-m", "preview").stdout
+        assert "Dry run:" in preview and "No changes were saved" in preview
+        assert (root / ".roseta" / "index").read_bytes() == index_before_preview
+        assert (root / ".roseta" / "refs" / "HEAD").read_bytes() == head_before_preview
+        commit_output = run(root, "commit", "-m", "first snapshot").stdout
+        assert "changes have been saved as a snapshot" in commit_output
         objects = [item for item in (root / ".roseta" / "objects").iterdir() if not item.name.startswith(".")]
         assert len(objects) == 3, f"expected three objects after changed content, found {len(objects)}"
         assert_valid_objects(root)
-        log = run(root, "log").stdout
+        log_result = run(root, "log")
+        log = log_result.stdout
         assert "first snapshot" in log and "Author:" in log and "Date:" in log
+        assert "history of your saved versions" in log
         committed = run(root, "tree").stdout
         assert "[committed] first.txt" in committed
+        json_tree = json.loads(run(root, "tree", "--json").stdout)
+        assert any(item["path"] == "first.txt" and item["status"] == "committed" for item in json_tree)
+        shallow_tree = run(root, "tree", "--depth", "0").stdout
+        assert "first.txt" in shallow_tree and "nested/tracked.txt" not in shallow_tree
+        status_tree = run(root, "tree", "--status").stdout
+        assert "[committed]" not in status_tree
+        assert "[staged]" not in status_tree
+        assert "bytes)" in run(root, "tree", "--size").stdout
         first.write_text("staged modification", encoding="utf-8")
         run(root, "add", "first.txt")
         run(root, "remove", "first.txt")
@@ -68,7 +92,8 @@ def main():
 
         (root / "duplicate.txt").unlink()
         assert "[modified] duplicate.txt (deleted)" in run(root, "tree").stdout
-        run(root, "remove", "duplicate.txt")
+        remove_output = run(root, "remove", "duplicate.txt").stdout
+        assert "marked for removal from the next snapshot" in remove_output
         assert "[staged] duplicate.txt (deleted)" in run(root, "tree").stdout
         run(root, "commit", "-m", "remove duplicate")
         assert "duplicate.txt" not in run(root, "tree").stdout

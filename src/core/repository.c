@@ -543,6 +543,21 @@ static int write_index(const char *root, const RosetaEntries *entries)
     return result;
 }
 
+int roseta_has_staged(const char *root)
+{
+    char index_path[PATH_MAX];
+    RosetaStageQueue staged;
+    roseta_stage_queue_init(&staged);
+    if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0 ||
+        load_stage_queue(index_path, &staged) != 0) {
+        roseta_stage_queue_free(&staged);
+        return -1;
+    }
+    int result = staged.count > 0;
+    roseta_stage_queue_free(&staged);
+    return result;
+}
+
 int roseta_add(const char *root, const char *path)
 {
     const char *paths[] = {path};
@@ -866,13 +881,58 @@ commit_error:
     return -1;
 }
 
-int roseta_log(const char *root)
+int roseta_commit_preview(const char *root, const char *message)
+{
+    if (message == NULL || message[0] == '\0') return -1;
+    char index_path[PATH_MAX], head[65];
+    RosetaStageQueue staged;
+    roseta_stage_queue_init(&staged);
+    if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0 ||
+        load_stage_queue(index_path, &staged) != 0 || read_head(root, head) != 0 || staged.count == 0) {
+        roseta_stage_queue_free(&staged);
+        return -1;
+    }
+    RosetaEntries before = {0}, after = {0};
+    if (head[0] != '\0') {
+        RosetaCommit current;
+        if (roseta_load_commit(root, head, &current) != 0) { roseta_stage_queue_free(&staged); return -1; }
+        for (size_t i = 0; i < current.entries.count; ++i) {
+            if (entries_set(&before, current.entries.items[i].path, current.entries.items[i].hash) != 0) {
+                roseta_commit_free(&current); roseta_stage_queue_free(&staged); roseta_entries_free(&before); return -1;
+            }
+        }
+        roseta_commit_free(&current);
+    }
+    for (size_t i = 0; i < before.count; ++i)
+        if (entries_set(&after, before.items[i].path, before.items[i].hash) != 0) {
+            roseta_stage_queue_free(&staged); roseta_entries_free(&before); roseta_entries_free(&after); return -1;
+        }
+    if (entries_apply_queue(&after, &staged) != 0) {
+        roseta_stage_queue_free(&staged); roseta_entries_free(&before); roseta_entries_free(&after); return -1;
+    }
+    size_t added = 0, changed = 0, removed = 0;
+    for (size_t i = 0; i < after.count; ++i) {
+        size_t old = entry_index(&before, after.items[i].path);
+        if (old == before.count) added++;
+        else if (strcmp(before.items[old].hash, after.items[i].hash) != 0) changed++;
+    }
+    for (size_t i = 0; i < before.count; ++i)
+        if (entry_index(&after, before.items[i].path) == after.count) removed++;
+    printf("Dry run: %zu file(s) added, %zu changed, %zu removed. No changes were saved.\n",
+           added, changed, removed);
+    roseta_stage_queue_free(&staged);
+    roseta_entries_free(&before);
+    roseta_entries_free(&after);
+    return 0;
+}
+
+int roseta_log_limit(const char *root, size_t limit)
 {
     char id[65];
     if (read_head(root, id) != 0) return -1;
     if (id[0] == '\0') { puts("No commits yet."); return 0; }
     size_t count = 0;
-    while (id[0] != '\0') {
+    while (id[0] != '\0' && (limit == 0 || count < limit)) {
         if (++count > 100000) return -1;
         RosetaCommit commit;
         if (roseta_load_commit(root, id, &commit) != 0) return -1;
@@ -885,6 +945,11 @@ int roseta_log(const char *root)
         roseta_commit_free(&commit);
     }
     return 0;
+}
+
+int roseta_log(const char *root)
+{
+    return roseta_log_limit(root, 0);
 }
 
 static const char *entry_status(const RosetaStageQueue *staged, const RosetaEntries *committed, const char *path, const char *hash)
@@ -958,7 +1023,60 @@ static int path_missing(const char *root, const char *relative_path)
     }
 }
 
-static int print_tree(const char *root, const char *relative_dir, const RosetaStageQueue *staged, const RosetaEntries *committed, unsigned int depth)
+typedef struct {
+    const RosetaTreeOptions *options;
+    int first_json_item;
+    size_t items;
+} TreeOutput;
+
+static void print_json_string(const char *text)
+{
+    putchar('"');
+    for (const unsigned char *p = (const unsigned char *)text; *p != '\0'; ++p) {
+        if (*p == '"' || *p == '\\') { putchar('\\'); putchar(*p); }
+        else if (*p < 0x20) printf("\\u%04x", (unsigned int)*p);
+        else putchar(*p);
+    }
+    putchar('"');
+}
+
+static void tree_item(TreeOutput *output, const char *path, const char *status, unsigned long long size, unsigned int depth, int directory)
+{
+    const RosetaTreeOptions *options = output->options;
+    if (options->status_only && (strcmp(status, "committed") == 0 || strcmp(status, "directory") == 0)) return;
+
+    /*
+     * JSON and the flat status view need the whole path: they print no parent
+     * directory, so a bare name would be ambiguous. The indented tree prints
+     * the parent above, so it can use the short name at depth > 0.
+     */
+    const char *slash = strrchr(path, '/');
+    const char *label = (options->json || options->status_only || depth == 0)
+                            ? path
+                            : (slash != NULL ? slash + 1 : path);
+
+    if (options->json) {
+        if (!output->first_json_item) putchar(',');
+        output->first_json_item = 0;
+        printf("{\"path\":");
+        print_json_string(path);
+        printf(",\"status\":");
+        print_json_string(status);
+        printf(",\"size\":%llu,\"directory\":%s}", size, directory ? "true" : "false");
+        output->items++;
+        return;
+    }
+    for (unsigned int level = 0; level < depth; ++level) printf("  ");
+    if (directory) printf("%s/", label);
+    else if (strcmp(status, "staged deletion") == 0) printf("[staged] %s (deleted)", label);
+    else if (strcmp(status, "modified deletion") == 0) printf("[modified] %s (deleted)", label);
+    else printf("[%s] %s", status, label);
+    if (options->show_size) printf(" (%llu bytes)", size);
+    putchar('\n');
+    output->items++;
+}
+
+static int print_tree(const char *root, const char *relative_dir, const RosetaStageQueue *staged, const RosetaEntries *committed, unsigned int depth, TreeOutput *output)
 {
     if (depth > 128) return -1;
     char directory[PATH_MAX];
@@ -975,21 +1093,28 @@ static int print_tree(const char *root, const char *relative_dir, const RosetaSt
         if (join_path(full, sizeof(full), root, path) != 0) { for(size_t j=i;j<count;j++) free(names[j]); free(names); return -1; }
         struct stat status;
         if (lstat(full, &status) != 0) { for(size_t j=i;j<count;j++) free(names[j]); free(names); return -1; }
-        for (unsigned int level = 0; level < depth; ++level) printf("  ");
+        if (output->options->max_depth_set && depth > output->options->depth) { free(names[i]); continue; }
         if (S_ISDIR(status.st_mode)) {
-            printf("%s/\n", names[i]);
-            if (print_tree(root, path, staged, committed, depth + 1) != 0) { for(size_t j=i;j<count;j++) free(names[j]); free(names); return -1; }
+            tree_item(output, path, "directory", 0, depth, 1);
+            if ((!output->options->max_depth_set || depth < output->options->depth) &&
+                print_tree(root, path, staged, committed, depth + 1, output) != 0) {
+                for (size_t j = i + 1; j < count; ++j) free(names[j]);
+                free(names);
+                return -1;
+            }
         } else if (S_ISREG(status.st_mode)) {
             size_t staged_index = roseta_stage_queue_find(staged, path);
+            const char *status_label;
+            char hash[65];
             if (staged_index < staged->count && roseta_stage_queue_at_const(staged, staged_index)->deleted) {
-                printf("[staged] %s (deleted)\n", names[i]);
+                status_label = "staged deletion";
             } else {
-                char hash[65];
                 if (hash_file(full, hash) != 0) { for(size_t j=i;j<count;j++) free(names[j]); free(names); return -1; }
-                printf("[%s] %s\n", entry_status(staged, committed, path, hash), names[i]);
+                status_label = entry_status(staged, committed, path, hash);
             }
+            tree_item(output, path, status_label, (unsigned long long)status.st_size, depth, 0);
         } else {
-            printf("[untracked] %s\n", names[i]);
+            tree_item(output, path, "untracked", (unsigned long long)status.st_size, depth, 0);
         }
         free(names[i]);
     }
@@ -1000,24 +1125,27 @@ static int print_tree(const char *root, const char *relative_dir, const RosetaSt
             if (entry->deleted) {
                 int missing = path_missing(root, entry->path);
                 if (missing < 0) return -1;
-                if (missing > 0) printf("[staged] %s (deleted)\n", entry->path);
+                if (missing > 0 && (!output->options->max_depth_set || depth <= output->options->depth))
+                    tree_item(output, entry->path, "staged deletion", 0, depth, 0);
                 continue;
             }
             int missing = path_missing(root, entry->path);
             if (missing < 0) return -1;
-            if (missing > 0) printf("[modified] %s (deleted)\n", entry->path);
+            if (missing > 0 && (!output->options->max_depth_set || depth <= output->options->depth))
+                tree_item(output, entry->path, "modified deletion", 0, depth, 0);
         }
         for (size_t i = 0; i < committed->count; ++i) {
             if (roseta_stage_queue_find(staged, committed->items[i].path) < staged->count) continue;
             int missing = path_missing(root, committed->items[i].path);
             if (missing < 0) return -1;
-            if (missing > 0) printf("[modified] %s (deleted)\n", committed->items[i].path);
+            if (missing > 0 && (!output->options->max_depth_set || depth <= output->options->depth))
+                tree_item(output, committed->items[i].path, "modified deletion", 0, depth, 0);
         }
     }
     return 0;
 }
 
-int roseta_tree(const char *root)
+int roseta_tree_with_options(const char *root, const RosetaTreeOptions *options)
 {
     char index_path[PATH_MAX], head[65];
     RosetaStageQueue staged;
@@ -1033,7 +1161,101 @@ int roseta_tree(const char *root)
         last.entries.count = 0;
         roseta_commit_free(&last);
     }
-    int result = print_tree(root, "", &staged, &committed, 0);
+    TreeOutput output = {options, 1, 0};
+    if (options->json) putchar('[');
+    int result = print_tree(root, "", &staged, &committed, 0, &output);
+    if (options->json) puts("]");
+    if (result == 0 && options->status_only && !options->json && output.items == 0) {
+        /* A depth limit can hide a real change, so never claim there is none. */
+        if (options->max_depth_set) printf("No changes within depth %u.\n", options->depth);
+        else puts("No changes since your last save.");
+    }
+    roseta_stage_queue_free(&staged);
+    roseta_entries_free(&committed);
+    return result;
+}
+
+int roseta_tree(const char *root)
+{
+    const RosetaTreeOptions options = {0};
+    return roseta_tree_with_options(root, &options);
+}
+
+static int status_matches(const char *filter, const char *label)
+{
+    if (strcmp(filter, label) == 0) return 1;
+    if (strcmp(filter, "staged") == 0 && strcmp(label, "staged (working copy modified)") == 0) return 1;
+    if (strcmp(filter, "modified") == 0 && strcmp(label, "modified deletion") == 0) return 1;
+    return 0;
+}
+
+static int find_files(const char *root, const char *relative_dir, const RosetaStageQueue *staged,
+                      const RosetaEntries *committed, const RosetaFindOptions *options, size_t *matches)
+{
+    char directory[PATH_MAX];
+    if (relative_dir[0] == '\0') memcpy(directory, root, strlen(root) + 1);
+    else if (join_path(directory, sizeof(directory), root, relative_dir) != 0) return -1;
+    char **names;
+    size_t count;
+    if (list_names(directory, &names, &count) != 0) return -1;
+    for (size_t i = 0; i < count; ++i) {
+        char path[PATH_MAX], full[PATH_MAX];
+        int written = relative_dir[0] == '\0' ? snprintf(path, sizeof(path), "%s", names[i]) : snprintf(path, sizeof(path), "%s/%s", relative_dir, names[i]);
+        free(names[i]);
+        if (written < 0 || (size_t)written >= sizeof(path) || join_path(full, sizeof(full), root, path) != 0) {
+            for (size_t j = i + 1; j < count; ++j) free(names[j]);
+            free(names);
+            return -1;
+        }
+        struct stat status;
+        if (lstat(full, &status) != 0) { for (size_t j = i + 1; j < count; ++j) free(names[j]); free(names); return -1; }
+        if (S_ISDIR(status.st_mode)) {
+            if (find_files(root, path, staged, committed, options, matches) != 0) {
+                for (size_t j = i + 1; j < count; ++j) free(names[j]);
+                free(names);
+                return -1;
+            }
+            continue;
+        }
+        if (!S_ISREG(status.st_mode)) continue;
+        unsigned long long size = (unsigned long long)status.st_size;
+        if (options->has_larger_than && size <= options->larger_than) continue;
+        if (options->has_smaller_than && size >= options->smaller_than) continue;
+        if (options->has_modified_after && status.st_mtime < options->modified_after) continue;
+        char hash[65];
+        if (hash_file(full, hash) != 0) { for (size_t j = i + 1; j < count; ++j) free(names[j]); free(names); return -1; }
+        const char *status_label = entry_status(staged, committed, path, hash);
+        if (options->status != NULL && !status_matches(options->status, status_label)) continue;
+        printf("[%s] %s (%llu bytes)\n", status_label, path, size);
+        (*matches)++;
+    }
+    free(names);
+    return 0;
+}
+
+int roseta_find(const char *root, const RosetaFindOptions *options)
+{
+    if (root == NULL || options == NULL) return -1;
+    if ((options->has_larger_than && options->has_smaller_than && options->larger_than >= options->smaller_than) ||
+        (options->status != NULL && strcmp(options->status, "staged") != 0 && strcmp(options->status, "committed") != 0 &&
+         strcmp(options->status, "modified") != 0 && strcmp(options->status, "untracked") != 0)) return -1;
+    char index_path[PATH_MAX], head[65];
+    RosetaStageQueue staged;
+    roseta_stage_queue_init(&staged);
+    RosetaEntries committed = {0};
+    if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0 ||
+        load_stage_queue(index_path, &staged) != 0 || read_head(root, head) != 0) { roseta_stage_queue_free(&staged); return -1; }
+    if (head[0] != '\0') {
+        RosetaCommit last;
+        if (roseta_load_commit(root, head, &last) != 0) { roseta_stage_queue_free(&staged); return -1; }
+        committed = last.entries;
+        last.entries.items = NULL;
+        last.entries.count = 0;
+        roseta_commit_free(&last);
+    }
+    size_t matches = 0;
+    int result = find_files(root, "", &staged, &committed, options, &matches);
+    if (result == 0 && matches == 0) puts("No files matched those filters.");
     roseta_stage_queue_free(&staged);
     roseta_entries_free(&committed);
     return result;
