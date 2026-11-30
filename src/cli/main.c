@@ -184,6 +184,7 @@ static int parse_tree_args(int argc, char **argv, RosetaTreeOptions *options)
             options->depth = (unsigned int)depth;
             options->max_depth_set = 1;
         } else if (strncmp(argv[i], "--depth=", 8) == 0) {
+            if (argv[i][8] == '\0') return -1;
             char *end;
             unsigned long depth = strtoul(argv[i] + 8, &end, 10);
             if (*end != '\0' || depth > 128) return -1;
@@ -261,6 +262,18 @@ static int do_find(const char *root, const RosetaFindOptions *options)
     return 0;
 }
 
+static int explain_unavailable(const char *command, const char *phase, int interactive)
+{
+    if (strcmp(command, "theme") == 0 && interactive) {
+        if (!ask_yes_no("Do you want to change the color theme? [y/N] ")) {
+            puts("No changes made.");
+            return 0;
+        }
+    }
+    printf("That feature is planned for %s and is not available yet. No changes were made.\n", phase);
+    return 0;
+}
+
 static int execute_intent(const RosetaIntent *intent, int interactive)
 {
     if (intent->command == NULL) return 2;
@@ -271,16 +284,16 @@ static int execute_intent(const RosetaIntent *intent, int interactive)
         puts("I won't delete everything. That is too risky. Use 'remove <file>' on one file at a time, and try a dry run first.");
         return 0;
     }
-    if (intent->unavailable_phase != NULL) {
-        if (strcmp(intent->command, "theme") == 0 && interactive) {
-            if (!ask_yes_no("Do you want to change the color theme? [y/N] ")) {
-                puts("No changes made.");
-                return 0;
-            }
-        }
-        printf("That feature is planned for %s and is not available yet. No changes were made.\n", intent->unavailable_phase);
-        return 0;
-    }
+    if (intent->unavailable_phase != NULL)
+        return explain_unavailable(intent->command, intent->unavailable_phase, interactive);
+
+    /*
+     * Fuzzy matching returns only a command name, so a near-miss synonym for a
+     * later phase ("make it preti" -> "theme") loses its phase on the way here.
+     * Recover it from the name rather than falling through to a silent exit.
+     */
+    const char *reserved = roseta_reserved_phase(intent->command);
+    if (reserved != NULL) return explain_unavailable(intent->command, reserved, interactive);
 
     char root[PATH_MAX];
     if (open_repository(root) != 0) return 1;
@@ -358,6 +371,21 @@ static int guided_mode(const char *line, int interactive)
     return 0;
 }
 
+/*
+ * A command that belongs to a later phase. Returns -1 when the name is not
+ * reserved, so callers can fall through to the fuzzy/guided paths.
+ */
+static int run_reserved(const char *name, int interactive)
+{
+    const char *phase = roseta_reserved_phase(name);
+    if (phase == NULL) return -1;
+    RosetaIntent intent;
+    memset(&intent, 0, sizeof(intent));
+    intent.command = name;
+    intent.unavailable_phase = phase;
+    return execute_intent(&intent, interactive);
+}
+
 static int handle_unknown(int argc, char **argv, int interactive)
 {
     char line[4096];
@@ -399,9 +427,14 @@ static int run_command(int argc, char **argv, int interactive)
     if (strcmp(argv[0], "exit") == 0 || strcmp(argv[0], "quit") == 0) return -2;
     if (strcmp(argv[0], "init") == 0) {
         if (argc > 2) { usage(stderr); return 2; }
+        if (argc == 2 && argv[1][0] == '-') { usage(stderr); return 2; }
         return do_init(argc == 2 ? argv[1] : NULL);
     }
-    if (lookup_command(argv[0]) == NULL) return handle_unknown(argc, argv, interactive);
+    if (lookup_command(argv[0]) == NULL) {
+        int reserved = run_reserved(argv[0], interactive);
+        if (reserved >= 0) return reserved;
+        return handle_unknown(argc, argv, interactive);
+    }
 
     char root[PATH_MAX];
     if (open_repository(root) != 0) return 1;
@@ -604,24 +637,29 @@ static int interactive_shell(void)
         } else if (lookup_command(words[0]) != NULL || strcmp(words[0], "help") == 0) {
             result = run_command(count, words, 1);
         } else {
-            const char *corrected = strlen(words[0]) >= 2 ? roseta_fuzzy_command_name(words[0]) : NULL;
-            if (corrected != NULL) {
-                char question[128];
-                snprintf(question, sizeof(question), "Did you mean '%s'? [y/N] ", corrected);
-                if (ask_yes_no(question)) {
-                    words[0] = (char *)corrected;
-                    result = run_command(count, words, 1);
-                } else {
-                    result = 0;
-                }
+            int reserved = run_reserved(words[0], 1);
+            if (reserved >= 0) {
+                result = reserved;
             } else {
-                const char *phrase = roseta_fuzzy_phrase(raw);
-                if (phrase != NULL) {
-                    memset(&intent, 0, sizeof(intent));
-                    intent.command = phrase;
-                    result = execute_intent(&intent, 1);
+                const char *corrected = strlen(words[0]) >= 2 ? roseta_fuzzy_command_name(words[0]) : NULL;
+                if (corrected != NULL) {
+                    char question[128];
+                    snprintf(question, sizeof(question), "Did you mean '%s'? [y/N] ", corrected);
+                    if (ask_yes_no(question)) {
+                        words[0] = (char *)corrected;
+                        result = run_command(count, words, 1);
+                    } else {
+                        result = 0;
+                    }
                 } else {
-                    result = guided_mode(raw, 1);
+                    const char *phrase = roseta_fuzzy_phrase(raw);
+                    if (phrase != NULL) {
+                        memset(&intent, 0, sizeof(intent));
+                        intent.command = phrase;
+                        result = execute_intent(&intent, 1);
+                    } else {
+                        result = guided_mode(raw, 1);
+                    }
                 }
             }
         }

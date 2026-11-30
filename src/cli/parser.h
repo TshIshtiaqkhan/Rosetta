@@ -27,6 +27,7 @@ int roseta_parse_plain_english(const char *text, RosetaIntent *intent);
 int roseta_levenshtein(const char *left, const char *right);
 const char *roseta_fuzzy_command_name(const char *word);
 const char *roseta_fuzzy_phrase(const char *text);
+const char *roseta_reserved_phase(const char *name);
 void roseta_parser_cleanup(void);
 
 #endif

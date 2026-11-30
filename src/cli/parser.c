@@ -55,11 +55,43 @@ static const char *const command_names[] = {
     "init", "add", "remove", "commit", "log", "tree", "status", "find", "help"
 };
 
+/*
+ * Commands the PRD assigns to a later phase. These are matched exactly, before
+ * any fuzzy matching, so a future command name is reported as such instead of
+ * drifting into a real command ("theme" is distance 2 from "tree").
+ */
+typedef struct {
+    const char *name;
+    const char *phase;
+} ReservedCommand;
+
+static const ReservedCommand reserved_commands[] = {
+    {"jobs", "Phase 3"},
+    {"undo", "Phase 3"},
+    {"diff", "Phase 4"},
+    {"size", "Phase 4"},
+    {"doctor", "Phase 5"},
+    {"autosave", "Phase 5"},
+    {"theme", "Phase 5"},
+};
+
+const char *roseta_reserved_phase(const char *name)
+{
+    if (name == NULL) return NULL;
+    for (size_t i = 0; i < sizeof(reserved_commands) / sizeof(reserved_commands[0]); ++i)
+        if (strcmp(name, reserved_commands[i].name) == 0) return reserved_commands[i].phase;
+    return NULL;
+}
+
 typedef struct {
     const char *word;
     const char *command;
 } Keyword;
 
+/*
+ * Only commands that exist today belong here: the fuzzy fallback must never
+ * return a name that execute_intent() cannot handle.
+ */
 static const Keyword keywords[] = {
     {"history", "log"},
     {"save", "commit"},
@@ -69,16 +101,6 @@ static const Keyword keywords[] = {
     {"file", "find"},
     {"changed", "status"},
     {"show", "tree"},
-    {"pretty", "theme"},
-    {"color", "theme"},
-    {"colors", "theme"},
-    {"healthy", "doctor"},
-    {"memory", "status"},
-    {"space", "size"},
-    {"backup", "autosave"},
-    {"undo", "undo"},
-    {"diff", "diff"},
-    {"jobs", "jobs"},
 };
 
 void roseta_parser_cleanup(void)
@@ -392,26 +414,6 @@ const char *roseta_fuzzy_command_name(const char *word)
     return best;
 }
 
-static const char *fuzzy_tokens(const char *text)
-{
-    char copy[2048];
-    size_t length = strlen(text);
-    if (length >= sizeof(copy)) return NULL;
-    memcpy(copy, text, length + 1);
-    const char *best = NULL;
-    int best_distance = 3;
-    char *save = NULL;
-    for (char *word = strtok_r(copy, " ", &save); word != NULL; word = strtok_r(NULL, " ", &save)) {
-        if (strlen(word) < 2) continue;
-        const char *candidate = roseta_fuzzy_command_name(word);
-        if (candidate != NULL) {
-            int distance = roseta_levenshtein(word, candidate);
-            if (distance < best_distance) { best_distance = distance; best = candidate; }
-        }
-    }
-    return best;
-}
-
 static const char *fuzzy_keyword(const char *text)
 {
     char copy[2048];
@@ -435,9 +437,11 @@ const char *roseta_fuzzy_phrase(const char *text)
     normalize(text, normalized, sizeof(normalized));
     if (normalized[0] == '\0') return NULL;
 
-    const char *token_match = fuzzy_tokens(normalized);
-    if (token_match != NULL) return token_match;
-
+    /*
+     * Match the whole phrase, never a single word. Matching one word at a time
+     * turned "blorp the widget" into "tree" (the -> tree, distance 2). A typo
+     * in the command position is already handled by roseta_fuzzy_command_name.
+     */
     size_t length = strlen(normalized);
     int limit = length <= 8 ? 2 : (length <= 16 ? 4 : 5);
     const char *best = NULL;
