@@ -10,6 +10,9 @@
 /src/tests/test_hash_table
 /src/tests/test_object_read
 /src/tests/test_parser
+/src/tests/test_allocator
+/src/tests/test_lru
+/src/tests/test_compress
 
 # Test and coverage output
 /coverage/

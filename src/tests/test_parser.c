@@ -81,7 +81,9 @@ int main(void)
     assert(strcmp(intent.command, "delete-everything") == 0);
 
     assert(roseta_parse_plain_english("What is waiting to run?", &intent) == 1);
-    assert(strcmp(intent.command, "jobs") == 0 && intent.unavailable_phase != NULL);
+    assert(strcmp(intent.command, "jobs") == 0 && intent.unavailable_phase == NULL);
+    assert(roseta_parse_plain_english("Undo my last save", &intent) == 1);
+    assert(strcmp(intent.command, "undo") == 0 && intent.unavailable_phase == NULL);
 
     assert(roseta_fuzzy_command_name("comit") != NULL &&
            strcmp(roseta_fuzzy_command_name("comit"), "commit") == 0);
@@ -102,12 +104,15 @@ int main(void)
 
     assert(roseta_reserved_phase("theme") != NULL &&
            strcmp(roseta_reserved_phase("theme"), "Phase 5") == 0);
-    assert(roseta_reserved_phase("undo") != NULL &&
-           strcmp(roseta_reserved_phase("undo"), "Phase 3") == 0);
-    assert(roseta_reserved_phase("jobs") != NULL &&
-           strcmp(roseta_reserved_phase("jobs"), "Phase 3") == 0);
-    assert(roseta_reserved_phase("diff") != NULL &&
-           strcmp(roseta_reserved_phase("diff"), "Phase 4") == 0);
+    assert(roseta_reserved_phase("undo") == NULL);
+    assert(roseta_reserved_phase("jobs") == NULL);
+    assert(roseta_reserved_phase("diff") == NULL);
+    assert(roseta_reserved_phase("size") == NULL);
+    expect_command("compare my file with the last save", "diff");
+    expect_command("how much space is my project using", "size");
+    expect_command("clean up unused files", "gc");
+    expect_command("who am i", "whoami");
+    expect_command("how much memory is roseta using", "status-memory");
     assert(roseta_reserved_phase("commit") == NULL);
     assert(roseta_reserved_phase("tree") == NULL);
 

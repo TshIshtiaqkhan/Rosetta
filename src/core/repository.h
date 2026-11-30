@@ -18,6 +18,7 @@ typedef struct {
 typedef struct {
     char id[65];
     char parent[65];
+    char merge_parent[65];
     long long timestamp;
     char *author;
     char *message;
@@ -57,6 +58,13 @@ int roseta_tree(const char *root);
 int roseta_tree_with_options(const char *root, const RosetaTreeOptions *options);
 int roseta_find(const char *root, const RosetaFindOptions *options);
 int roseta_recover(const char *root);
+int roseta_undo_last(char *label, size_t capacity, int dry_run);
+int roseta_memory_report(const char *root);
+int roseta_login(const char *root, const char *name);
+int roseta_whoami(const char *root);
+int roseta_branch(const char *root, const char *name);
+int roseta_checkout(const char *root, const char *name);
+int roseta_merge(const char *root, const char *name);
 int roseta_load_entries(const char *path, RosetaEntries *entries);
 int roseta_load_commit(const char *root, const char *id, RosetaCommit *commit);
 void roseta_entries_free(RosetaEntries *entries);

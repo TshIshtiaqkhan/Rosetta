@@ -32,16 +32,22 @@ static const Synonym synonyms[] = {
     {"go back to yesterdays version", "log", NULL},
     {"make it pretty", "theme", "Phase 5"},
     {"delete everything", "delete-everything", NULL},
-    {"what is waiting to run", "jobs", "Phase 3"},
-    {"compare my file with the last save", "diff", "Phase 4"},
-    {"undo my last save", "undo", "Phase 3"},
+    {"what is waiting to run", "jobs", NULL},
+    {"show my background jobs", "jobs", NULL},
+    {"compare my file with the last save", "diff", NULL},
+    {"show what changed in my file", "diff", NULL},
+    {"undo my last save", "undo", NULL},
+    {"undo that", "undo", NULL},
     {"is my project healthy", "doctor", "Phase 5"},
     {"check my project for problems", "doctor", "Phase 5"},
     {"save a backup every 10 minutes", "autosave", "Phase 5"},
     {"turn off auto save", "autosave", "Phase 5"},
-    {"how much memory is roseta using", "status", "Phase 4"},
-    {"how much space is my project using", "size", "Phase 4"},
-    {"show my biggest folders", "size", "Phase 4"},
+    {"how much memory is roseta using", "status-memory", NULL},
+    {"how much space is my project using", "size", NULL},
+    {"show my biggest folders", "size", NULL},
+    {"show my disk usage", "size", NULL},
+    {"clean up unused files", "gc", NULL},
+    {"who am i", "whoami", NULL},
     {"make the colors easier to read", "theme", "Phase 5"},
     {"turn off colors", "theme", "Phase 5"},
     {"show me the color themes", "theme", "Phase 5"},
@@ -52,7 +58,8 @@ static int synonym_table_ready;
 static int synonym_table_failed;
 
 static const char *const command_names[] = {
-    "init", "add", "remove", "commit", "log", "tree", "status", "find", "help"
+    "init", "add", "remove", "commit", "log", "tree", "status", "find", "help",
+    "undo", "jobs", "diff", "size", "branch", "checkout", "merge", "gc", "login", "whoami"
 };
 
 /*
@@ -66,10 +73,6 @@ typedef struct {
 } ReservedCommand;
 
 static const ReservedCommand reserved_commands[] = {
-    {"jobs", "Phase 3"},
-    {"undo", "Phase 3"},
-    {"diff", "Phase 4"},
-    {"size", "Phase 4"},
     {"doctor", "Phase 5"},
     {"autosave", "Phase 5"},
     {"theme", "Phase 5"},
