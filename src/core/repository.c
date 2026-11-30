@@ -1062,7 +1062,8 @@ static void tree_item(TreeOutput *output, const char *path, const char *status, 
         print_json_string(path);
         printf(",\"status\":");
         print_json_string(status);
-        printf(",\"size\":%llu,\"directory\":%s}", size, directory ? "true" : "false");
+        if (directory) printf(",\"size\":null,\"directory\":true}");
+        else printf(",\"size\":%llu,\"directory\":false}", size);
         output->items++;
         return;
     }
@@ -1071,7 +1072,7 @@ static void tree_item(TreeOutput *output, const char *path, const char *status, 
     else if (strcmp(status, "staged deletion") == 0) printf("[staged] %s (deleted)", label);
     else if (strcmp(status, "modified deletion") == 0) printf("[modified] %s (deleted)", label);
     else printf("[%s] %s", status, label);
-    if (options->show_size) printf(" (%llu bytes)", size);
+    if (options->show_size && !directory) printf(" (%llu bytes)", size);
     putchar('\n');
     output->items++;
 }

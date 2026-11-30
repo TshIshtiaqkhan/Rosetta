@@ -88,13 +88,28 @@ int main(void)
     assert(roseta_fuzzy_command_name("ad") != NULL &&
            strcmp(roseta_fuzzy_command_name("ad"), "add") == 0);
     assert(roseta_fuzzy_command_name("it") == NULL);
-    assert(roseta_fuzzy_phrase("comit my stuff") != NULL &&
-           strcmp(roseta_fuzzy_phrase("comit my stuff"), "commit") == 0);
+    /* A typo in the command position is handled by roseta_fuzzy_command_name. */
+    assert(roseta_fuzzy_phrase("comit my stuff") == NULL);
     assert(roseta_fuzzy_phrase("shwo my hsitory") != NULL &&
            strcmp(roseta_fuzzy_phrase("shwo my hsitory"), "log") == 0);
     assert(roseta_fuzzy_phrase("make it pretty") != NULL &&
            strcmp(roseta_fuzzy_phrase("make it pretty"), "theme") == 0);
+    assert(roseta_fuzzy_phrase("make it preti") != NULL &&
+           strcmp(roseta_fuzzy_phrase("make it preti"), "theme") == 0);
     assert(roseta_fuzzy_phrase("xyzabc qwerty") == NULL);
+    /* Matching one word at a time turned this into "tree" ("the" -> "tree"). */
+    assert(roseta_fuzzy_phrase("blorp the widget") == NULL);
+
+    assert(roseta_reserved_phase("theme") != NULL &&
+           strcmp(roseta_reserved_phase("theme"), "Phase 5") == 0);
+    assert(roseta_reserved_phase("undo") != NULL &&
+           strcmp(roseta_reserved_phase("undo"), "Phase 3") == 0);
+    assert(roseta_reserved_phase("jobs") != NULL &&
+           strcmp(roseta_reserved_phase("jobs"), "Phase 3") == 0);
+    assert(roseta_reserved_phase("diff") != NULL &&
+           strcmp(roseta_reserved_phase("diff"), "Phase 4") == 0);
+    assert(roseta_reserved_phase("commit") == NULL);
+    assert(roseta_reserved_phase("tree") == NULL);
 
     roseta_parser_cleanup();
     return 0;

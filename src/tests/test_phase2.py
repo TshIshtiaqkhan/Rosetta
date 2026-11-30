@@ -68,6 +68,7 @@ def main():
         tree = json.loads(run(root, "tree", "--json").stdout)
         assert any(item["path"] == "big.bin" and item["status"] == "untracked" for item in tree)
         assert "bytes)" in run(root, "tree", "--size").stdout
+        assert run(root, "tree", "--depth=", expected=2).stderr
         assert "big.bin" in run(root, "tree", "--depth", "0").stdout
 
         # Nested paths: JSON and the flat status view must name the whole path,
@@ -84,6 +85,10 @@ def main():
 
         flat = run(depth_root, "status").stdout
         assert "[staged] one/two/deep.txt" in flat
+        sized_tree = run(depth_root, "tree", "--size").stdout
+        assert "one/" in sized_tree and "one/ (0 bytes)" not in sized_tree
+        sized_json = json.loads(run(depth_root, "tree", "--json", "--size").stdout)
+        assert next(item for item in sized_json if item["path"] == "one")["size"] is None
 
         shallow = run(depth_root, "tree", "--depth", "0", "--status").stdout
         assert "No changes within depth 0" in shallow
@@ -120,6 +125,43 @@ def main():
         assert "won't delete everything" in run(root, "delete", "everything").stdout
         unknown = run(root, "flibbertigibbet", expected=2)
         assert "couldn't match" in unknown.stderr.lower()
+
+        # Commands the PRD assigns to a later phase are named as such. They must
+        # never drift into a real command: "theme" is distance 2 from "tree".
+        for command, phase in [
+            ("undo", "Phase 3"),
+            ("jobs", "Phase 3"),
+            ("diff", "Phase 4"),
+            ("size", "Phase 4"),
+            ("doctor", "Phase 5"),
+            ("autosave", "Phase 5"),
+            ("theme", "Phase 5"),
+        ]:
+            result = run(root, command)
+            assert phase in result.stdout, (command, result.stdout)
+            assert "not available yet" in result.stdout, command
+        assert "Phase 3" in run(root, "undo", "--dry-run").stdout
+
+        # "theme" used to run "tree"; it must only explain itself.
+        theme = run(root, "theme").stdout
+        assert "The labels show" not in theme
+        assert "[committed]" not in theme
+
+        # Nonsense must not run a command: a per-word fuzzy match turned
+        # "blorp the widget" into "tree" ("the" -> "tree").
+        blorp = run(root, "blorp", "the", "widget", expected=2)
+        assert "couldn't match" in blorp.stderr.lower()
+        assert blorp.stdout == ""
+
+        # A near-miss synonym for a later phase keeps its phase instead of
+        # exiting silently through the fuzzy path.
+        assert "Phase 5" in run(root, "make", "it", "preti").stdout
+
+        # A flag must not be treated as a project name.
+        fresh = base / "fresh"
+        fresh.mkdir()
+        run(fresh, "init", "--help", expected=2)
+        assert not (fresh / "--help").exists()
 
         (root / "a.txt").write_text("one\n", encoding="utf-8")
         (root / "b.txt").write_text("two\n", encoding="utf-8")
