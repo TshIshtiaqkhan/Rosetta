@@ -80,6 +80,8 @@ int main(void)
     assert(snprintf(path, sizeof(path), "%s/.roseta/commits", root) > 0);
     assert(rmdir(path) == 0);
     assert(rmdir(object_dir) == 0);
+    assert(snprintf(path, sizeof(path), "%s/.roseta/config", root) > 0);
+    assert(unlink(path) == 0);
     assert(snprintf(path, sizeof(path), "%s/.roseta", root) > 0);
     assert(rmdir(path) == 0);
     assert(rmdir(root) == 0);

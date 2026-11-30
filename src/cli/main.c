@@ -1,5 +1,9 @@
 #define _XOPEN_SOURCE 700
+#include "../core/diff.h"
+#include "../core/gc.h"
+#include "../core/jobs.h"
 #include "../core/repository.h"
+#include "../core/size.h"
 #include "parser.h"
 
 #include <ctype.h>
@@ -24,11 +28,21 @@ static const CommandHelp commands[] = {
     {"init", "init [directory]", "Create a Roseta project here or in a directory.", "roseta init my-project"},
     {"add", "add <file>...", "Stage files so they can be saved in a snapshot.", "roseta add notes.txt"},
     {"remove", "remove <file>...", "Stage removal of saved files.", "roseta remove old-notes.txt"},
-    {"commit", "commit -m <message>", "Save the staged changes as a snapshot.", "roseta commit -m \"first draft\""},
+    {"commit", "commit -m <message> [--background]", "Save the staged changes as a snapshot.", "roseta commit -m \"first draft\""},
     {"log", "log [--limit N]", "Show saved snapshots, newest first.", "roseta log --limit 3"},
     {"tree", "tree [options]", "Show project files and their current status.", "roseta tree --depth 2 --size"},
-    {"status", "status", "Show staged, changed, and new files.", "roseta status"},
+    {"status", "status [--memory]", "Show staged, changed, and new files, or memory use.", "roseta status --memory"},
     {"find", "find [filters]", "Find files by size, age, or status.", "roseta find --larger-than 10MB"},
+    {"diff", "diff [file] [--staged]", "Show added and removed lines since the last save.", "roseta diff notes.txt"},
+    {"size", "size [--sort]", "Show disk space used by each snapshot.", "roseta size --sort"},
+    {"branch", "branch [name]", "List branches or create one at the current snapshot.", "roseta branch feature"},
+    {"checkout", "checkout <name>", "Switch to another branch.", "roseta checkout main"},
+    {"merge", "merge <name>", "Combine another branch into the current one.", "roseta merge feature"},
+    {"gc", "gc", "Remove saved objects that nothing references.", "roseta gc"},
+    {"login", "login <name>", "Set the author name used on new snapshots.", "roseta login ada"},
+    {"whoami", "whoami", "Show the author name used on new snapshots.", "roseta whoami"},
+    {"undo", "undo [--dry-run]", "Undo your last add, remove, or commit.", "roseta undo --dry-run"},
+    {"jobs", "jobs", "Show background commits in the order they will run.", "roseta jobs"},
 };
 
 static const CommandHelp *lookup_command(const char *name)
@@ -108,7 +122,7 @@ static int do_init(const char *path)
     return 0;
 }
 
-static int do_commit(const char *root, const char *message, int dry_run, int interactive)
+static int do_commit(const char *root, const char *message, int dry_run, int background, int interactive)
 {
     int staged = roseta_has_staged(root);
     if (staged < 0) {
@@ -130,6 +144,13 @@ static int do_commit(const char *root, const char *message, int dry_run, int int
             return 0;
         }
         message = answer;
+    }
+    if (background) {
+        if (roseta_commit_background(root, message) != 0) {
+            fprintf(stderr, "Could not start the background commit.\n");
+            return 1;
+        }
+        return 0;
     }
     if (dry_run) {
         if (roseta_commit_preview(root, message) != 0) {
@@ -216,13 +237,16 @@ static int parse_log_args(int argc, char **argv, size_t *limit, int *has_limit)
     return 0;
 }
 
-static int parse_commit_args(int argc, char **argv, int *dry_run, const char **message)
+static int parse_commit_args(int argc, char **argv, int *dry_run, int *background, const char **message)
 {
     *dry_run = 0;
+    *background = 0;
     *message = NULL;
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--dry-run") == 0) {
             *dry_run = 1;
+        } else if (strcmp(argv[i], "--background") == 0) {
+            *background = 1;
         } else if (strcmp(argv[i], "-m") == 0) {
             if (i + 1 >= argc) return -1;
             *message = argv[++i];
@@ -230,6 +254,7 @@ static int parse_commit_args(int argc, char **argv, int *dry_run, const char **m
             return -1;
         }
     }
+    if (*dry_run && *background) return -1;
     return 0;
 }
 
@@ -258,6 +283,57 @@ static int do_find(const char *root, const RosetaFindOptions *options)
     if (roseta_find(root, options) != 0) {
         fprintf(stderr, "I couldn't apply those file filters. Use sizes like 10MB, ages like 7d, or a known status.\n");
         return 2;
+    }
+    return 0;
+}
+
+static int do_undo(int dry_run)
+{
+    char label[256];
+    if (roseta_undo_last(label, sizeof(label), dry_run) != 0) {
+        puts("There is nothing to undo.");
+        return 0;
+    }
+    if (dry_run) {
+        printf("Would undo: %s. No changes were made.\n", label);
+        return 0;
+    }
+    printf("Undid: %s.\nYour project is back to how it was before that.\n", label);
+    return 0;
+}
+
+static int do_jobs(const char *root)
+{
+    if (roseta_jobs_list(root) != 0) {
+        fprintf(stderr, "Could not read the background job list.\n");
+        return 1;
+    }
+    return 0;
+}
+
+static int do_diff(const char *root, const char *path, int staged)
+{
+    if (roseta_diff(root, path, staged) != 0) {
+        fprintf(stderr, "Could not compare that file. Check that it is tracked and the path is inside the project.\n");
+        return 1;
+    }
+    return 0;
+}
+
+static int do_size(const char *root, int sort)
+{
+    if (roseta_size(root, sort) != 0) {
+        fprintf(stderr, "Could not measure snapshot sizes.\n");
+        return 1;
+    }
+    return 0;
+}
+
+static int do_memory(const char *root)
+{
+    if (roseta_memory_report(root) != 0) {
+        fprintf(stderr, "Could not read the memory report.\n");
+        return 1;
     }
     return 0;
 }
@@ -299,7 +375,7 @@ static int execute_intent(const RosetaIntent *intent, int interactive)
     if (open_repository(root) != 0) return 1;
 
     if (strcmp(intent->command, "commit") == 0)
-        return do_commit(root, intent->has_argument ? intent->argument : NULL, 0, interactive);
+        return do_commit(root, intent->has_argument ? intent->argument : NULL, 0, 0, interactive);
     if (strcmp(intent->command, "log") == 0)
         return do_log(root, intent->limit, intent->has_limit);
     if (strcmp(intent->command, "tree") == 0 || strcmp(intent->command, "status") == 0) {
@@ -312,6 +388,20 @@ static int execute_intent(const RosetaIntent *intent, int interactive)
     }
     if (strcmp(intent->command, "find") == 0)
         return do_find(root, &intent->find);
+    if (strcmp(intent->command, "undo") == 0) return do_undo(0);
+    if (strcmp(intent->command, "jobs") == 0) return do_jobs(root);
+    if (strcmp(intent->command, "diff") == 0) return do_diff(root, NULL, 0);
+    if (strcmp(intent->command, "size") == 0) return do_size(root, 0);
+    if (strcmp(intent->command, "status-memory") == 0) return do_memory(root);
+    if (strcmp(intent->command, "branch") == 0) return roseta_branch(root, NULL) == 0 ? 0 : 1;
+    if (strcmp(intent->command, "gc") == 0) return roseta_gc(root) == 0 ? 0 : 1;
+    if (strcmp(intent->command, "whoami") == 0) return roseta_whoami(root) == 0 ? 0 : 1;
+    if (strcmp(intent->command, "checkout") == 0)
+        return roseta_checkout(root, intent->has_argument ? intent->argument : "") == 0 ? 0 : 1;
+    if (strcmp(intent->command, "merge") == 0)
+        return roseta_merge(root, intent->has_argument ? intent->argument : "") == 0 ? 0 : 1;
+    if (strcmp(intent->command, "login") == 0)
+        return roseta_login(root, intent->has_argument ? intent->argument : "") == 0 ? 0 : 1;
     return 2;
 }
 
@@ -459,16 +549,17 @@ static int run_command(int argc, char **argv, int interactive)
         return 0;
     }
     if (strcmp(argv[0], "commit") == 0) {
-        int dry_run;
+        int dry_run, background;
         const char *message;
-        if (parse_commit_args(argc, argv, &dry_run, &message) != 0) {
+        if (parse_commit_args(argc, argv, &dry_run, &background, &message) != 0) {
             if (!interactive) { usage(stderr); return 2; }
             for (int i = 1; i < argc; ++i)
                 if (argv[i][0] == '-') { usage(stderr); return 2; }
             message = NULL;
             dry_run = 0;
+            background = 0;
         }
-        return do_commit(root, message, dry_run, interactive);
+        return do_commit(root, message, dry_run, background, interactive);
     }
     if (strcmp(argv[0], "log") == 0) {
         size_t limit;
@@ -482,10 +573,51 @@ static int run_command(int argc, char **argv, int interactive)
         return do_tree(root, &options, 1);
     }
     if (strcmp(argv[0], "status") == 0) {
+        if (argc == 2 && strcmp(argv[1], "--memory") == 0) return do_memory(root);
         if (argc != 1) { usage(stderr); return 2; }
         RosetaTreeOptions options = {0};
         options.status_only = 1;
         return do_tree(root, &options, 0);
+    }
+    if (strcmp(argv[0], "diff") == 0) {
+        const char *path = NULL;
+        int staged = 0;
+        for (int i = 1; i < argc; ++i) {
+            if (strcmp(argv[i], "--staged") == 0) staged = 1;
+            else if (path == NULL) path = argv[i];
+            else { usage(stderr); return 2; }
+        }
+        return do_diff(root, path, staged);
+    }
+    if (strcmp(argv[0], "size") == 0) {
+        int sort = 0;
+        for (int i = 1; i < argc; ++i) {
+            if (strcmp(argv[i], "--sort") == 0) sort = 1;
+            else { usage(stderr); return 2; }
+        }
+        return do_size(root, sort);
+    }
+    if (strcmp(argv[0], "branch") == 0) {
+        if (argc > 2) { usage(stderr); return 2; }
+        return roseta_branch(root, argc == 2 ? argv[1] : NULL) == 0 ? 0 : 1;
+    }
+    if (strcmp(argv[0], "checkout") == 0 || strcmp(argv[0], "merge") == 0) {
+        if (argc != 2) { usage(stderr); return 2; }
+        int result = strcmp(argv[0], "checkout") == 0 ? roseta_checkout(root, argv[1])
+                                                      : roseta_merge(root, argv[1]);
+        return result == 0 ? 0 : 1;
+    }
+    if (strcmp(argv[0], "gc") == 0) {
+        if (argc != 1) { usage(stderr); return 2; }
+        return roseta_gc(root) == 0 ? 0 : 1;
+    }
+    if (strcmp(argv[0], "login") == 0) {
+        if (argc != 2) { usage(stderr); return 2; }
+        return roseta_login(root, argv[1]) == 0 ? 0 : 1;
+    }
+    if (strcmp(argv[0], "whoami") == 0) {
+        if (argc != 1) { usage(stderr); return 2; }
+        return roseta_whoami(root) == 0 ? 0 : 1;
     }
     if (strcmp(argv[0], "find") == 0) {
         RosetaFindOptions options;
@@ -495,13 +627,26 @@ static int run_command(int argc, char **argv, int interactive)
         }
         return do_find(root, &options);
     }
+    if (strcmp(argv[0], "undo") == 0) {
+        if (argc == 1) return do_undo(0);
+        if (argc == 2 && strcmp(argv[1], "--dry-run") == 0) return do_undo(1);
+        usage(stderr);
+        return 2;
+    }
+    if (strcmp(argv[0], "jobs") == 0) {
+        if (argc != 1) { usage(stderr); return 2; }
+        return do_jobs(root);
+    }
     return 2;
 }
 
-static const char *const commit_options[] = {"-m", "--dry-run", NULL};
+static const char *const commit_options[] = {"-m", "--dry-run", "--background", NULL};
 static const char *const log_options[] = {"--limit", "-n", NULL};
 static const char *const tree_options[] = {"--depth", "--size", "--status", "--json", NULL};
 static const char *const find_options[] = {"--larger-than", "--smaller-than", "--modified-within", "--status", NULL};
+static const char *const diff_options[] = {"--staged", NULL};
+static const char *const size_options[] = {"--sort", NULL};
+static const char *const status_options[] = {"--memory", NULL};
 static const char *const *active_options;
 
 static const char *const *options_for(const char *command)
@@ -510,6 +655,9 @@ static const char *const *options_for(const char *command)
     if (strcmp(command, "log") == 0) return log_options;
     if (strcmp(command, "tree") == 0) return tree_options;
     if (strcmp(command, "find") == 0) return find_options;
+    if (strcmp(command, "diff") == 0) return diff_options;
+    if (strcmp(command, "size") == 0) return size_options;
+    if (strcmp(command, "status") == 0) return status_options;
     return NULL;
 }
 

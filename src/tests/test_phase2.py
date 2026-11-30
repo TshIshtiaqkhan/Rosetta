@@ -121,7 +121,7 @@ def main():
         assert "second" in limited and "first login" not in limited
         assert "second" in run(root, "shwo", "my", "hsitory").stdout
 
-        assert "Phase 3" in run(root, "what", "is", "waiting", "to", "run").stdout
+        assert "background jobs" in run(root, "what", "is", "waiting", "to", "run").stdout.lower()
         assert "won't delete everything" in run(root, "delete", "everything").stdout
         unknown = run(root, "flibbertigibbet", expected=2)
         assert "couldn't match" in unknown.stderr.lower()
@@ -129,10 +129,6 @@ def main():
         # Commands the PRD assigns to a later phase are named as such. They must
         # never drift into a real command: "theme" is distance 2 from "tree".
         for command, phase in [
-            ("undo", "Phase 3"),
-            ("jobs", "Phase 3"),
-            ("diff", "Phase 4"),
-            ("size", "Phase 4"),
             ("doctor", "Phase 5"),
             ("autosave", "Phase 5"),
             ("theme", "Phase 5"),
@@ -140,7 +136,6 @@ def main():
             result = run(root, command)
             assert phase in result.stdout, (command, result.stdout)
             assert "not available yet" in result.stdout, command
-        assert "Phase 3" in run(root, "undo", "--dry-run").stdout
 
         # "theme" used to run "tree"; it must only explain itself.
         theme = run(root, "theme").stdout
