@@ -30,7 +30,7 @@ static const Synonym synonyms[] = {
     {"show new files i havent saved yet", "find", NULL},
     {"show new files i have not saved yet", "find", NULL},
     {"go back to yesterdays version", "log", NULL},
-    {"make it pretty", "theme", "Phase 5"},
+    {"make it pretty", "theme", NULL},
     {"delete everything", "delete-everything", NULL},
     {"what is waiting to run", "jobs", NULL},
     {"show my background jobs", "jobs", NULL},
@@ -38,19 +38,19 @@ static const Synonym synonyms[] = {
     {"show what changed in my file", "diff", NULL},
     {"undo my last save", "undo", NULL},
     {"undo that", "undo", NULL},
-    {"is my project healthy", "doctor", "Phase 5"},
-    {"check my project for problems", "doctor", "Phase 5"},
-    {"save a backup every 10 minutes", "autosave", "Phase 5"},
-    {"turn off auto save", "autosave", "Phase 5"},
+    {"is my project healthy", "doctor", NULL},
+    {"check my project for problems", "doctor", NULL},
+    {"save a backup every 10 minutes", "autosave-on", NULL},
+    {"turn off auto save", "autosave-off", NULL},
     {"how much memory is roseta using", "status-memory", NULL},
     {"how much space is my project using", "size", NULL},
     {"show my biggest folders", "size", NULL},
     {"show my disk usage", "size", NULL},
     {"clean up unused files", "gc", NULL},
     {"who am i", "whoami", NULL},
-    {"make the colors easier to read", "theme", "Phase 5"},
-    {"turn off colors", "theme", "Phase 5"},
-    {"show me the color themes", "theme", "Phase 5"},
+    {"make the colors easier to read", "theme", NULL},
+    {"turn off colors", "theme", NULL},
+    {"show me the color themes", "theme", NULL},
 };
 
 static RosetaHashTable synonym_table;
@@ -59,30 +59,18 @@ static int synonym_table_failed;
 
 static const char *const command_names[] = {
     "init", "add", "remove", "commit", "log", "tree", "status", "find", "help",
-    "undo", "jobs", "diff", "size", "branch", "checkout", "merge", "gc", "login", "whoami"
+    "undo", "jobs", "diff", "size", "branch", "checkout", "merge", "gc", "login", "whoami",
+    "theme", "doctor", "bench", "autosave", "tui", "shell"
 };
 
 /*
- * Commands the PRD assigns to a later phase. These are matched exactly, before
- * any fuzzy matching, so a future command name is reported as such instead of
- * drifting into a real command ("theme" is distance 2 from "tree").
+ * Commands that belong to an unimplemented later phase. Phase 5 is the last
+ * phase in the PRD, so the table is empty; the function stays so callers and
+ * the fuzzy-matching path keep one place to ask.
  */
-typedef struct {
-    const char *name;
-    const char *phase;
-} ReservedCommand;
-
-static const ReservedCommand reserved_commands[] = {
-    {"doctor", "Phase 5"},
-    {"autosave", "Phase 5"},
-    {"theme", "Phase 5"},
-};
-
 const char *roseta_reserved_phase(const char *name)
 {
-    if (name == NULL) return NULL;
-    for (size_t i = 0; i < sizeof(reserved_commands) / sizeof(reserved_commands[0]); ++i)
-        if (strcmp(name, reserved_commands[i].name) == 0) return reserved_commands[i].phase;
+    (void)name;
     return NULL;
 }
 

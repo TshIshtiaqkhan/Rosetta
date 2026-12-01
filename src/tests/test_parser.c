@@ -75,7 +75,7 @@ int main(void)
     assert(strcmp(intent.command, "tree") == 0 && intent.has_depth && intent.depth == 2 && intent.show_size);
 
     assert(roseta_parse_plain_english("make it pretty", &intent) == 1);
-    assert(strcmp(intent.command, "theme") == 0 && intent.unavailable_phase != NULL);
+    assert(strcmp(intent.command, "theme") == 0 && intent.unavailable_phase == NULL);
 
     assert(roseta_parse_plain_english("delete everything", &intent) == 1);
     assert(strcmp(intent.command, "delete-everything") == 0);
@@ -102,8 +102,9 @@ int main(void)
     /* Matching one word at a time turned this into "tree" ("the" -> "tree"). */
     assert(roseta_fuzzy_phrase("blorp the widget") == NULL);
 
-    assert(roseta_reserved_phase("theme") != NULL &&
-           strcmp(roseta_reserved_phase("theme"), "Phase 5") == 0);
+    assert(roseta_reserved_phase("theme") == NULL);
+    assert(roseta_reserved_phase("doctor") == NULL);
+    assert(roseta_reserved_phase("autosave") == NULL);
     assert(roseta_reserved_phase("undo") == NULL);
     assert(roseta_reserved_phase("jobs") == NULL);
     assert(roseta_reserved_phase("diff") == NULL);
