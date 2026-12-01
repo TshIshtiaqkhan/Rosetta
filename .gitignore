@@ -13,6 +13,7 @@
 /src/tests/test_allocator
 /src/tests/test_lru
 /src/tests/test_compress
+/src/tests/test_theme
 
 # Test and coverage output
 /coverage/

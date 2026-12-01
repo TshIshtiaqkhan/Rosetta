@@ -126,21 +126,16 @@ def main():
         unknown = run(root, "flibbertigibbet", expected=2)
         assert "couldn't match" in unknown.stderr.lower()
 
-        # Commands the PRD assigns to a later phase are named as such. They must
-        # never drift into a real command: "theme" is distance 2 from "tree".
-        for command, phase in [
-            ("doctor", "Phase 5"),
-            ("autosave", "Phase 5"),
-            ("theme", "Phase 5"),
-        ]:
-            result = run(root, command)
-            assert phase in result.stdout, (command, result.stdout)
-            assert "not available yet" in result.stdout, command
+        # Phase 5 commands run for real. They must never drift into another
+        # command: "theme" is distance 2 from "tree".
+        themed = run(root, "theme").stdout
+        assert "Available themes" in themed
+        assert "ocean" in themed and "high-contrast" in themed
+        assert "The labels show" not in themed
+        assert "[committed]" not in themed
 
-        # "theme" used to run "tree"; it must only explain itself.
-        theme = run(root, "theme").stdout
-        assert "The labels show" not in theme
-        assert "[committed]" not in theme
+        assert "repository layout: ok" in run(root, "doctor").stdout
+        assert "Auto-save is off." in run(root, "autosave", "status").stdout
 
         # Nonsense must not run a command: a per-word fuzzy match turned
         # "blorp the widget" into "tree" ("the" -> "tree").
@@ -148,9 +143,9 @@ def main():
         assert "couldn't match" in blorp.stderr.lower()
         assert blorp.stdout == ""
 
-        # A near-miss synonym for a later phase keeps its phase instead of
-        # exiting silently through the fuzzy path.
-        assert "Phase 5" in run(root, "make", "it", "preti").stdout
+        # A near-miss synonym now reaches the real command instead of
+        # stopping at a phase message.
+        assert "Available themes" in run(root, "make", "it", "preti").stdout
 
         # A flag must not be treated as a project name.
         fresh = base / "fresh"

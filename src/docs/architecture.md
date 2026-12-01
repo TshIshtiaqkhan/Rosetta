@@ -12,14 +12,20 @@ Roseta is a CLI-first version-control system. The CLI parses commands and calls 
   - `jobs.c` — FIFO background-commit queue and detached runner.
   - `diff.c` — LCS line diff, binary detection, staged and whole-tree modes.
   - `size.c` — per-snapshot deduplicated byte accounting.
-  - `config.c` — hex-encoded key/value settings (`author`, `owner`).
+  - `config.c` — hex-encoded key/value settings (`author`, `owner`, `theme`, `autosave`, `autosave_interval`).
   - `allocator.c` — first-fit free-list allocator over a 1 MiB arena.
   - `lru.c` — LRU cache of raw commit records.
   - `compress.c` — run-length encoding with a magic header and raw fallback.
   - `gc.c` — mark-and-sweep over commits, refs, undo snapshots and the index.
+  - `theme.c` — five built-in palettes, WCAG contrast helper, `NO_COLOR`/TTY policy, and persistence in `.roseta/config`. Every ANSI colour escape outside cursor control is defined here.
+  - `doctor.c` — repository integrity checks: layout, object hash/missing-object checks, commit parents, refs, index, undo snapshots, journal, lock, stale auto-save PID, and author config.
+  - `bench.c` — timed add-and-commit trials in a throwaway repository.
+  - `graph.c` — lane-based ASCII `log --graph` with `HEAD`/branch labels.
+  - `watch.c` — sorted worktree fingerprint (paths, modes, sizes, mtimes) used by `tree --watch` and auto-save; polling, because `inotify` headers are not available.
+  - `autosave.c` — detached auto-save process, PID file, change detection, staging, and FIFO job submission.
 - `src/cli/parser.c` normalizes input, parses sizes and ages, applies ordered plain-English rules, looks up synonyms in an in-house hash table, and performs Levenshtein fuzzy matching.
-- `src/cli/main.c` owns the command table, argument parsing, dispatch, guided mode, and the Readline shell. Direct command invocation and plain-English input share the same execution functions.
-- `src/ui/` is reserved for later terminal UI and theme work.
+- `src/cli/main.c` owns the command table, argument parsing, dispatch, guided mode, the Readline shell, and the `cd`/`pwd`/`ls` shell built-ins. Direct command invocation and plain-English input share the same execution functions.
+- `src/ui/` contains `pager.c` (TTY-only `PAGER`/`less -FRX` wrapper) and `tui.c` (three-panel terminal view built from captured core output, no ncurses).
 - `src/tests/` contains unit and end-to-end tests.
 - `gui/` is reserved for the optional TypeScript client.
 
@@ -35,7 +41,8 @@ A project stores Roseta metadata in `.roseta/`:
 - `lock` is the advisory lock file used by every mutating command.
 - `undo/` stores numbered index/HEAD snapshots and the stack top pointer.
 - `jobs/` stores FIFO background job records, the next ID, and a runner lock.
-- `config` stores the author name and repository owner UID.
+- `config` stores the author name, repository owner UID, chosen theme, and auto-save settings.
+- `autosave.pid` names the running auto-save process; `autosave.log` records its snapshot decisions.
 - `history` stores Readline history for interactive sessions.
 
 Metadata records use newline-delimited records with path, author, and message text encoded as hexadecimal, avoiding delimiter ambiguity for supported filenames and messages. Updates to mutable metadata are written to a temporary file in the same directory and published with `rename()`.
@@ -69,9 +76,21 @@ Object files are immutable after creation. The commit marker resolves the commit
 6. Commit records enter the process-local LRU (backed by the in-house allocator); `status --memory` reports allocator blocks/fragmentation and cache hits/misses.
 7. `login`/`whoami` read and write the configured author; `owner` in `.roseta/config` gates commits to the owner (or root).
 
-## Later phases
+## Phase 5 interface and polish flow
 
-The current implementation does not include the terminal UI, themes, scheduled snapshots, `doctor`, `bench`, or the optional GUI. Those capabilities remain governed by Phase 5 of the PRD.
+1. `theme [name|preview|list]` reads and writes the `theme` key in `.roseta/config`; palettes are fixed in `theme.c`, and colour is emitted only when stdout is a TTY, `TERM` is not `dumb`, and `NO_COLOR`/`ROSETA_NO_COLOR` are unset. The colour decision is made once against the real terminal so pager and TUI redirection do not disable it.
+2. `doctor` checks the repository read-only, reports every problem it finds, and exits 1 when any problem exists. It never repairs or deletes anything.
+3. `bench` creates a temporary repository, times add-plus-commit at 1 KB, 10 KB, 100 KB and 1 MB, prints a table, and removes the temporary tree.
+4. `log --graph` walks parents from `HEAD`, keeps a lane array, prints one line per snapshot, and labels `HEAD` and branch refs at matching IDs.
+5. `tree --watch [--interval ms]` polls a sorted worktree fingerprint and redraws when it changes; SIGINT/SIGTERM stop cleanly.
+6. `autosave on --every <duration>` stores the setting and starts a detached process that observes the fingerprint, stages changed files (including tracked deletions), enqueues a normal FIFO job, and drains it. `autosave off` signals and reaps the process; `autosave status` reports the PID and interval.
+7. Long output (`log`, `tree`, `status`, `find`, `diff`, `size`, `jobs`) goes through `$PAGER` or `less -FRX` only when stdout is a terminal; `ROSETA_NO_PAGER` or non-TTY output bypasses it. The interactive shell always bypasses the pager so readline and the pager do not compete for input.
+8. `tui` opens a raw-terminal three-panel view by capturing the existing tree, status and log output into temporary files and redrawing them; keys are `r` to refresh and `q`/Ctrl-C to quit.
+9. `shell` starts the existing interactive shell, which adds `cd`, `pwd` and `ls` built-ins on top of command dispatch.
+
+## Remaining work
+
+The optional TypeScript GUI (F5.7) is not built. The core already exposes `tree --json`; a future client can call `roseta --json` commands without touching `.roseta/` directly. Everything else in Phases 1–5 is implemented.
 
 ## Phase 2 command flow
 
@@ -81,7 +100,3 @@ The current implementation does not include the terminal UI, themes, scheduled s
 4. Guided mode handles remaining unknown interactive input with yes/no questions; destructive requests are refused.
 5. Every path ultimately calls the Phase 1 core functions (`roseta_init`, `roseta_add_many`, `roseta_commit`, `roseta_commit_preview`, `roseta_log_limit`, `roseta_tree_with_options`, `roseta_find`, `roseta_remove`).
 6. `status` is `tree --status`: staged, modified, deleted, and untracked entries, with a friendly message when nothing changed.
-
-## Later phases
-
-The current implementation does not include locking, recovery journals, background jobs, diff/merge, garbage collection, compression, custom allocation, access control, themes, TUI, or GUI. Those capabilities remain governed by the corresponding PRD phases.

@@ -9,21 +9,23 @@ CFLAGS := -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fn
 LDFLAGS += -fsanitize=address,undefined
 endif
 
-CORE_SOURCES = src/core/sha256.c src/core/stage_queue.c src/core/hash_table.c src/core/lock.c src/core/undo.c src/core/jobs.c src/core/config.c src/core/allocator.c src/core/lru.c src/core/compress.c src/core/diff.c src/core/size.c src/core/gc.c src/core/repository.c
+CORE_SOURCES = src/core/sha256.c src/core/stage_queue.c src/core/hash_table.c src/core/lock.c src/core/undo.c src/core/jobs.c src/core/config.c src/core/allocator.c src/core/lru.c src/core/compress.c src/core/diff.c src/core/size.c src/core/gc.c src/core/theme.c src/core/doctor.c src/core/bench.c src/core/graph.c src/core/watch.c src/core/autosave.c src/core/repository.c
 CLI_SOURCES = src/cli/parser.c src/cli/main.c
-OBJECTS = $(CORE_SOURCES:.c=.o) $(CLI_SOURCES:.c=.o)
+UI_SOURCES = src/ui/pager.c src/ui/tui.c
+OBJECTS = $(CORE_SOURCES:.c=.o) $(CLI_SOURCES:.c=.o) $(UI_SOURCES:.c=.o)
+LDLIBS = -lm $(READLINE_LIBS)
 
 .PHONY: all clean test
 
 all: roseta
 
 roseta: $(OBJECTS)
-	$(CC) $(LDFLAGS) -o $@ $(OBJECTS) $(READLINE_LIBS)
+	$(CC) $(LDFLAGS) -o $@ $(OBJECTS) $(LDLIBS)
 
 src/%.o: src/%.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
-test: roseta src/tests/test_sha256 src/tests/test_stage_queue src/tests/test_hash_table src/tests/test_object_read src/tests/test_parser src/tests/test_allocator src/tests/test_lru src/tests/test_compress
+test: roseta src/tests/test_sha256 src/tests/test_stage_queue src/tests/test_hash_table src/tests/test_object_read src/tests/test_parser src/tests/test_allocator src/tests/test_lru src/tests/test_compress src/tests/test_theme
 	./src/tests/test_sha256
 	./src/tests/test_stage_queue
 	./src/tests/test_hash_table
@@ -32,10 +34,12 @@ test: roseta src/tests/test_sha256 src/tests/test_stage_queue src/tests/test_has
 	./src/tests/test_allocator
 	./src/tests/test_lru
 	./src/tests/test_compress
+	./src/tests/test_theme
 	python3 src/tests/test_phase1.py
 	python3 src/tests/test_phase2.py
 	python3 src/tests/test_phase3.py
 	python3 src/tests/test_phase4.py
+	python3 src/tests/test_phase5.py
 
 src/tests/test_sha256: src/tests/test_sha256.c src/core/sha256.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^
@@ -47,7 +51,7 @@ src/tests/test_hash_table: src/tests/test_hash_table.c src/core/hash_table.c src
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^
 
 src/tests/test_object_read: src/tests/test_object_read.c $(CORE_SOURCES)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $^
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $^ -lm
 
 src/tests/test_parser: src/tests/test_parser.c src/cli/parser.c src/core/hash_table.c src/core/sha256.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^
@@ -61,5 +65,8 @@ src/tests/test_lru: src/tests/test_lru.c src/core/lru.c src/core/allocator.c
 src/tests/test_compress: src/tests/test_compress.c src/core/compress.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^
 
+src/tests/test_theme: src/tests/test_theme.c src/core/theme.c src/core/config.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^ -lm
+
 clean:
-	rm -f $(OBJECTS) src/tests/test_sha256 src/tests/test_stage_queue src/tests/test_hash_table src/tests/test_object_read src/tests/test_parser src/tests/test_allocator src/tests/test_lru src/tests/test_compress roseta
+	rm -f $(OBJECTS) src/tests/test_sha256 src/tests/test_stage_queue src/tests/test_hash_table src/tests/test_object_read src/tests/test_parser src/tests/test_allocator src/tests/test_lru src/tests/test_compress src/tests/test_theme roseta

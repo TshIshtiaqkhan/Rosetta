@@ -2,7 +2,7 @@
 
 ## Current
 
-Phases 1 (Foundation), 2 (Usability), 3 (Reliability), and 4 (Advanced Version Control) are complete. The CLI keeps the Phase 1 core as the single execution path: `init`, `add`, `remove`, `commit -m`, `log`, and `tree` behave as before, and every later interface maps onto those same operations.
+Phases 1 (Foundation), 2 (Usability), 3 (Reliability), 4 (Advanced Version Control), and 5 (Interface and Polish) are complete. The CLI keeps the Phase 1 core as the single execution path: `init`, `add`, `remove`, `commit -m`, `log`, and `tree` behave as before, and every later interface maps onto those same operations.
 
 Phase 2 adds:
 
@@ -38,19 +38,34 @@ Phase 4 adds:
 - `config.c` — hex key/value settings storing `author` and `owner`.
 - Ownership check — commits fail with `EPERM` when the configured owner differs from the current UID (root is exempt).
 
-Phrases for later phases (`doctor`, `autosave`, `theme`) are recognized and answered with the phase that will provide them, so no input ends in a bare "command not found".
+Phase 5 adds:
+
+- `theme`, `theme <name>`, `theme preview`, and `theme list` — five palettes (`ocean`, `forest`, `sunset`, `mono`, `high-contrast`), persisted as the `theme` key in `.roseta/config` and restored on the next command.
+- Accessible colour policy — labels are truecolor escapes only on a TTY; `NO_COLOR`, `ROSETA_NO_COLOR`, `TERM=dumb`, and non-TTY output are plain. Every palette entry is unit-tested at WCAG AA contrast (4.5:1) against its background.
+- `doctor` — checks required layout, every stored object's hash, snapshot readability and parents, HEAD and branch refs, the index, undo snapshots, an interrupted commit journal, lock ownership, a stale auto-save PID, and the author setting; reports all problems and exits 1 without changing anything.
+- `bench` — times add-plus-commit at 1 KB, 10 KB, 100 KB, and 1 MB in a throwaway repository and prints size, time, and throughput.
+- `log --graph` — lane-based ASCII history with `HEAD -> branch` and branch labels; works with `--limit`.
+- `tree --watch [--interval ms]` — polling worktree fingerprint and redraw; SIGINT/SIGTERM stop cleanly.
+- Paged output — `log`, `tree`, `status`, `find`, `diff`, `size`, and `jobs` use `$PAGER` or `less -FRX` only on a TTY; `ROSETA_NO_PAGER` and non-TTY output pass through. The interactive shell always bypasses the pager.
+- `autosave on|off|status [--every <duration>]` — a detached watcher saves a snapshot after changes, using the same staging and FIFO job queue as a manual commit. Durations accept `30s`, `10m`, `2h`, or `1d`.
+- Three-panel `tui` — files, status, and history, built by capturing existing core output; `r` refreshes, `q` or Ctrl-C quits.
+- `shell` and shell built-ins — `cd`, `pwd`, and `ls` alongside all existing commands.
+
+Phrases for the former later-phase commands now run their real commands: `doctor`, `autosave on/off`, and the theme commands.
 
 ## Verification
 
-- `make clean all test` — passed with `-Wall -Wextra -Werror`, all C unit tests and Phases 1–4 integration tests.
-- `make SANITIZE=1 clean all test` — passed with AddressSanitizer and UndefinedBehaviorSanitizer, including the interactive pseudo-terminal test.
-- Valgrind — zero errors and no definite leaks for `log`, `size --sort`, `status --memory`, `gc`, `branch`, `whoami`, and `merge`.
+- `make clean test` — passed with `-Wall -Wextra -Werror`, all C unit tests and Phases 1–5 integration tests.
+- `make SANITIZE=1 clean test` — passed with AddressSanitizer and UndefinedBehaviorSanitizer, including the interactive pseudo-terminal, TUI, watch, and auto-save tests.
+- Valgrind — zero errors and no definite leaks for `log`, `size --sort`, `status --memory`, `gc`, `branch`, `whoami`, `merge`, `doctor`, `bench`, `theme`, `theme preview`, `log --graph`, `size`, and `autosave status`.
 - `test_phase1.py` covers SHA-256 vectors, FIFO queue order, hash-table collisions/resizing, object read-back, deduplication, staging/status transitions, deletions, transaction recovery, newest-first history, unsafe paths, help, dry-run, and tree flags.
-- `test_phase2.py` covers help, every `find` filter, tree flags, status, plain-English size/age/status queries, named init, note extraction, fuzzy command and phrase matching, `log --limit`, both dry-run orders, later-phase explanations, destructive refusal, nested paths in JSON and status output, depth-limited status reporting, reserved command names, nonsense input, `init` flag rejection, and an interactive pseudo-terminal session with history persistence.
-- `test_parser.c` covers size/age parsing (including spaced units), Levenshtein distance, ordered phrase rules, synonyms, slots, whole-phrase fuzzy matching, and the reserved-command phase table.
+- `test_phase2.py` covers help, every `find` filter, tree flags, status, plain-English size/age/status queries, named init, note extraction, fuzzy command and phrase matching, `log --limit`, both dry-run orders, destructive refusal, nested paths in JSON and status output, depth-limited status reporting, Phase 5 commands from plain English, nonsense input, `init` flag rejection, and an interactive pseudo-terminal session with history persistence.
+- `test_parser.c` covers size/age parsing (including spaced units), Levenshtein distance, ordered phrase rules, synonyms, slots, and whole-phrase fuzzy matching.
 - `test_phase3.py` covers dry-run undo, undo of staging and commits, background commit child process, FIFO `jobs` ordering and history order, lock contention without corruption, and corrupted-object rejection.
 - `test_phase4.py` covers authors, diff (working and staged, then clean), RLE shrinking, large binary read-back, `size` totals and sorting, read-only commits, memory report and its plain-English phrase, ownership refusal, GC reachability and orphan removal, branch create/list/switch, clean three-way merge, conflict refusal with no change, and missing-branch errors.
 - `test_allocator.c`, `test_lru.c`, and `test_compress.c` cover free-list split/coalesce, double-free detection, `calloc`/`realloc` semantics, LRU eviction/hit/miss counting, RLE round-trips, raw fallback, and truncated-input rejection.
+- `test_theme.c` covers the five palettes, WCAG contrast for every label, the black/white extremes, and theme persistence through `.roseta/config`.
+- `test_phase5.py` covers theme list/set/preview/persistence, colour on a TTY and `NO_COLOR`, healthy and corrupted `doctor`, stale auto-save PID reporting, `bench` sizes, `log --graph` labels and limits, non-TTY pager bypass, `tree --watch` startup and clean stop, auto-save on/change/snapshot/off, the TUI panels on a pseudo-terminal, `cd`/`pwd`/`ls` in the shell, and help for the new commands.
 
 ## Review fixes
 
@@ -120,6 +135,27 @@ Phase 2 edge checks now reject empty `--depth=` values and report directory size
 - F4.11 `size`: reports per-snapshot bytes and a deduplicated total, with `--sort`.
 - F4.12 ownership check: `.roseta/config` stores the owner UID; a different non-root user cannot commit.
 
+## Phase 5 PRD audit
+
+- F5.1 terminal UI: `tui` shows files, status, and history panels and refreshes on `r`.
+- F5.2 `tree --watch`: a sorted fingerprint of paths, modes, sizes, and modification times is polled; changes redraw the tree. Polling is used because `inotify` headers are not available in this environment.
+- F5.3 `doctor`: reports missing objects, hash mismatches, broken snapshot parents, bad refs, unreadable index/undo files, an interrupted journal, a held lock, a stale auto-save PID, and a missing author.
+- F5.4 `bench`: add-plus-commit timings at four file sizes in a table.
+- F5.5 ASCII commit graph: `log --graph` uses lanes and labels `HEAD`/branches.
+- F5.6 paged output: long commands page through `$PAGER` or `less -FRX` on a TTY only.
+- F5.7 GUI: optional and not built; `tree --json` remains the machine-readable path.
+- F5.8 auto-save watcher: `autosave on|off|status --every <duration>` runs detached and snapshots changed files through the FIFO job queue.
+- F5.9 colour themes: `ocean`, `forest`, `sunset`, `mono`, and `high-contrast`.
+- F5.10 theme persistence: the chosen name is stored in `.roseta/config` and reloaded each command.
+- F5.11 theme preview: `theme preview` shows a sample of each label.
+- F5.12 accessibility: every palette meets WCAG AA contrast, and `NO_COLOR`/non-TTY output is plain.
+- F5.13 scheduled snapshots: `autosave on --every <duration>` stores the interval and the detached watcher checks on that cadence through the FIFO job queue; a snapshot is created only when the worktree changed.
+- Session extension: `shell` adds `cd`, `pwd`, and `ls` on top of the existing interactive prompt.
+
+The optional TypeScript GUI is the only unimplemented item; everything else in the PRD is covered, and Phases 1–4 keep their original behaviour.
+
 ## Next
 
-Phase 5 (Polish and Interface): terminal UI and themes, `doctor`, scheduled snapshots (`autosave --every`), `bench`, accessible color contrast and `NO_COLOR`, the mini shell (F5.14), and the optional TypeScript GUI. Keep the Phase 1–4 core and command layer as the shared execution path.
+- Optional: build the TypeScript GUI (F5.7) in `gui/` against `roseta --json` and `tree --json`.
+- Maintenance: consider extracting the duplicated parent-plus-queue overlay in `roseta_commit`/`roseta_commit_preview`.
+- Keep the Phase 1–5 core and command layer as the shared execution path for any new interface.

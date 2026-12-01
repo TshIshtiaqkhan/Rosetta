@@ -8,6 +8,7 @@
 #include "lru.h"
 #include "sha256.h"
 #include "stage_queue.h"
+#include "theme.h"
 #include "undo.h"
 
 #include <dirent.h>
@@ -1615,6 +1616,7 @@ int roseta_commit_preview(const char *root, const char *message)
 int roseta_log_limit(const char *root, size_t limit)
 {
     char id[65];
+    (void)roseta_theme_init(root);
     if (read_head(root, id) != 0) return -1;
     if (id[0] == '\0') { puts("No commits yet."); return 0; }
     size_t count = 0;
@@ -1626,7 +1628,9 @@ int roseta_log_limit(const char *root, size_t limit)
         struct tm *tm_value = localtime(&value);
         char date[64] = "unknown date";
         if (tm_value != NULL && strftime(date, sizeof(date), "%Y-%m-%d %H:%M:%S", tm_value) == 0) strcpy(date, "unknown date");
-        printf("commit %.12s\nDate: %s\nAuthor: %s\n\n    %s\n\n", commit.id, date, commit.author, commit.message);
+        printf("%scommit %.12s%s\nDate: %s\nAuthor: %s\n\n    %s\n\n",
+               roseta_theme_label(ROSETA_LABEL_HEADER), commit.id, roseta_theme_reset(),
+               date, commit.author, commit.message);
         memcpy(id, commit.parent, sizeof(id));
         roseta_commit_free(&commit);
     }
@@ -1754,10 +1758,20 @@ static void tree_item(TreeOutput *output, const char *path, const char *status, 
         return;
     }
     for (unsigned int level = 0; level < depth; ++level) printf("  ");
-    if (directory) printf("%s/", label);
-    else if (strcmp(status, "staged deletion") == 0) printf("[staged] %s (deleted)", label);
-    else if (strcmp(status, "modified deletion") == 0) printf("[modified] %s (deleted)", label);
-    else printf("[%s] %s", status, label);
+    const char *colour;
+    const char *reset = roseta_theme_reset();
+    if (directory) {
+        colour = roseta_theme_label(ROSETA_LABEL_HEADER);
+        printf("%s%s/%s", colour, label, reset);
+    } else {
+        if (strncmp(status, "staged", 6) == 0) colour = roseta_theme_label(ROSETA_LABEL_STAGED);
+        else if (strncmp(status, "modified", 8) == 0) colour = roseta_theme_label(ROSETA_LABEL_MODIFIED);
+        else if (strcmp(status, "committed") == 0) colour = roseta_theme_label(ROSETA_LABEL_COMMITTED);
+        else colour = roseta_theme_label(ROSETA_LABEL_UNTRACKED);
+        if (strcmp(status, "staged deletion") == 0) printf("%s[staged]%s %s (deleted)", colour, reset, label);
+        else if (strcmp(status, "modified deletion") == 0) printf("%s[modified]%s %s (deleted)", colour, reset, label);
+        else printf("%s[%s]%s %s", colour, status, reset, label);
+    }
     if (options->show_size && !directory) printf(" (%llu bytes)", size);
     putchar('\n');
     output->items++;
@@ -1835,6 +1849,7 @@ static int print_tree(const char *root, const char *relative_dir, const RosetaSt
 int roseta_tree_with_options(const char *root, const RosetaTreeOptions *options)
 {
     char index_path[PATH_MAX], head[65];
+    (void)roseta_theme_init(root);
     RosetaStageQueue staged;
     roseta_stage_queue_init(&staged);
     RosetaEntries committed = {0};
