@@ -208,11 +208,25 @@ int roseta_gc(const char *root)
             (void)closedir(undo);
         }
     }
-    /* The journal names the old and new heads; both must survive until recovery. */
-    if (result == 0 && path_join(root, ".roseta/commit.txn", path, sizeof(path)) == 0) {
-        char *journal;
-        size_t length;
-        if (read_text_file(path, &journal, &length) == 0) {
+    /* The journal names the old and new heads; both must survive until recovery.
+     * Old repositories may still carry the legacy commit.txn name. */
+    if (result == 0) {
+        char *journal = NULL;
+        size_t length = 0;
+        int found = 0, read_failed = 0;
+        if (path_join(root, ".roseta/journal.log", path, sizeof(path)) == 0) {
+            if (read_text_file(path, &journal, &length) == 0) found = 1;
+            else if (errno != ENOENT) read_failed = 1;
+        }
+        if (!found && !read_failed &&
+            path_join(root, ".roseta/commit.txn", path, sizeof(path)) == 0) {
+            if (read_text_file(path, &journal, &length) == 0) found = 1;
+            else if (errno != ENOENT) read_failed = 1;
+        }
+        if (read_failed) {
+            free(journal);
+            result = -1;
+        } else if (found) {
             char *first = strchr(journal, '\n');
             if (first != NULL) {
                 *first = '\0';
@@ -227,8 +241,6 @@ int roseta_gc(const char *root)
                 }
             }
             free(journal);
-        } else if (errno != ENOENT) {
-            result = -1;
         }
     }
 

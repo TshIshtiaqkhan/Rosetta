@@ -140,19 +140,27 @@ def main():
         recovery_index = recovery_root / ".roseta" / "index"
         saved_index = recovery_index.read_text(encoding="utf-8")
         commit_id = "a" * 64
-        (recovery_root / ".roseta" / "commit.txn").write_text(f"-\n{commit_id}\n{saved_index}", encoding="utf-8")
+        (recovery_root / ".roseta" / "journal.log").write_text(f"-\n{commit_id}\n{saved_index}", encoding="utf-8")
         run(recovery_root, "tree")
         assert recovery_index.read_text(encoding="utf-8") == saved_index
-        assert not (recovery_root / ".roseta" / "commit.txn").exists()
+        assert not (recovery_root / ".roseta" / "journal.log").exists()
 
         run(recovery_root, "add", "recover.txt")
         run(recovery_root, "commit", "-m", "recovery commit")
         current_head = (recovery_root / ".roseta" / "refs" / "HEAD").read_text(encoding="utf-8")
         (recovery_root / ".roseta" / "index").write_text(saved_index, encoding="utf-8")
+        (recovery_root / ".roseta" / "journal.log").write_text(f"-\n{current_head}", encoding="utf-8")
+        run(recovery_root, "tree")
+        assert recovery_index.read_text(encoding="utf-8") == ""
+        assert not (recovery_root / ".roseta" / "journal.log").exists()
+
+        # A legacy commit.txn journal is migrated to journal.log and still recovered.
+        (recovery_root / ".roseta" / "index").write_text(saved_index, encoding="utf-8")
         (recovery_root / ".roseta" / "commit.txn").write_text(f"-\n{current_head}", encoding="utf-8")
         run(recovery_root, "tree")
         assert recovery_index.read_text(encoding="utf-8") == ""
         assert not (recovery_root / ".roseta" / "commit.txn").exists()
+        assert not (recovery_root / ".roseta" / "journal.log").exists()
 
         assert run(root, "add", "../outside", expected=1).returncode == 1
         assert run(root, "add", ".roseta/index", expected=1).returncode == 1

@@ -25,7 +25,7 @@ roseta: $(OBJECTS)
 src/%.o: src/%.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
-test: roseta src/tests/test_sha256 src/tests/test_stage_queue src/tests/test_hash_table src/tests/test_object_read src/tests/test_parser src/tests/test_allocator src/tests/test_lru src/tests/test_compress src/tests/test_theme
+test: roseta src/tests/test_sha256 src/tests/test_stage_queue src/tests/test_hash_table src/tests/test_object_read src/tests/test_parser src/tests/test_allocator src/tests/test_lru src/tests/test_compress src/tests/test_theme src/tests/test_diff src/tests/test_jobs
 	./src/tests/test_sha256
 	./src/tests/test_stage_queue
 	./src/tests/test_hash_table
@@ -35,6 +35,8 @@ test: roseta src/tests/test_sha256 src/tests/test_stage_queue src/tests/test_has
 	./src/tests/test_lru
 	./src/tests/test_compress
 	./src/tests/test_theme
+	./src/tests/test_diff
+	./src/tests/test_jobs
 	python3 src/tests/test_phase1.py
 	python3 src/tests/test_phase2.py
 	python3 src/tests/test_phase3.py
@@ -68,5 +70,11 @@ src/tests/test_compress: src/tests/test_compress.c src/core/compress.c
 src/tests/test_theme: src/tests/test_theme.c src/core/theme.c src/core/config.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^ -lm
 
+src/tests/test_diff: src/tests/test_diff.c $(CORE_SOURCES)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $^ -lm
+
+src/tests/test_jobs: src/tests/test_jobs.c $(CORE_SOURCES)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $^ -lm
+
 clean:
-	rm -f $(OBJECTS) src/tests/test_sha256 src/tests/test_stage_queue src/tests/test_hash_table src/tests/test_object_read src/tests/test_parser src/tests/test_allocator src/tests/test_lru src/tests/test_compress src/tests/test_theme roseta
+	rm -f $(OBJECTS) src/tests/test_sha256 src/tests/test_stage_queue src/tests/test_hash_table src/tests/test_object_read src/tests/test_parser src/tests/test_allocator src/tests/test_lru src/tests/test_compress src/tests/test_theme src/tests/test_diff src/tests/test_jobs roseta
