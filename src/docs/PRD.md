@@ -1,10 +1,10 @@
-# 📜 **Rosetta**: Product Requirements Document
+# 📜 **Roseta**: Product Requirements Document
 
 > **A small, production-grade version control system that teaches operating systems and data structures by doing.**
 
 |  |  |
 | --- | --- |
-| **Product** | **Rosetta** (mini VCS, Git-inspired) |
+| **Product** | **Roseta** (mini VCS, Git-inspired) |
 | **Type** | OS lab project (C, CLI-first, optional GUI) |
 | **Version** | 1.3 (draft) |
 | **Owner** | *Your name* |
