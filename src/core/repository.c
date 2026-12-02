@@ -746,15 +746,35 @@ int roseta_remove(const char *root, const char *path)
     return 0;
 }
 
+static int journal_path(const char *root, char *path, size_t capacity)
+{
+    return metadata_path(root, ".roseta/journal.log", path, capacity);
+}
+
+/* Read the crash-recovery journal. Prefers .roseta/journal.log and migrates
+ * the legacy .roseta/commit.txn name when that is all an old repository has.
+ * errno is ENOENT when no journal exists. */
+static int read_journal(const char *root, char **data, size_t *length)
+{
+    char path[PATH_MAX], legacy[PATH_MAX];
+    if (journal_path(root, path, sizeof(path)) != 0 ||
+        metadata_path(root, ".roseta/commit.txn", legacy, sizeof(legacy)) != 0) return -1;
+    if (read_file(path, data, length) == 0) return 0;
+    if (errno != ENOENT) return -1;
+    if (read_file(legacy, data, length) != 0) return -1;
+    if (atomic_write(path, *data, *length) != 0 || unlink(legacy) != 0) return -1;
+    return 0;
+}
+
 int roseta_recover(const char *root)
 {
     char marker_path[PATH_MAX], head_path[PATH_MAX], index_path[PATH_MAX];
-    if (metadata_path(root, ".roseta/commit.txn", marker_path, sizeof(marker_path)) != 0 ||
+    if (journal_path(root, marker_path, sizeof(marker_path)) != 0 ||
         metadata_path(root, ".roseta/refs/HEAD", head_path, sizeof(head_path)) != 0 ||
         metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0) return -1;
     char *marker;
     size_t marker_length;
-    if (read_file(marker_path, &marker, &marker_length) != 0) return errno == ENOENT ? 0 : -1;
+    if (read_journal(root, &marker, &marker_length) != 0) return errno == ENOENT ? 0 : -1;
     char *line_end = memchr(marker, '\n', marker_length);
     if (line_end == NULL) { free(marker); return -1; }
     *line_end = '\0';
@@ -974,7 +994,7 @@ static int commit_locked(const char *root, const char *message, char id[65])
     char index_path[PATH_MAX], head_path[PATH_MAX], marker_path[PATH_MAX], parent[65];
     if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0 ||
         metadata_path(root, ".roseta/refs/HEAD", head_path, sizeof(head_path)) != 0 ||
-        metadata_path(root, ".roseta/commit.txn", marker_path, sizeof(marker_path)) != 0 ||
+        metadata_path(root, ".roseta/journal.log", marker_path, sizeof(marker_path)) != 0 ||
         read_head(root, parent) != 0) return -1;
     RosetaStageQueue staged;
     if (load_stage_queue(index_path, &staged) != 0) return -1;
@@ -1531,7 +1551,7 @@ int roseta_merge(const char *root, const char *name)
     char index_path[PATH_MAX], head_path[PATH_MAX], marker_path[PATH_MAX];
     if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0 ||
         metadata_path(root, ".roseta/refs/HEAD", head_path, sizeof(head_path)) != 0 ||
-        metadata_path(root, ".roseta/commit.txn", marker_path, sizeof(marker_path)) != 0) {
+        metadata_path(root, ".roseta/journal.log", marker_path, sizeof(marker_path)) != 0) {
         roseta_lock_release(&lock);
         return -1;
     }

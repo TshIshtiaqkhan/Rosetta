@@ -313,10 +313,16 @@ static void check_undo(DoctorReport *report, RosetaHashTable *checked, const cha
 
 static void check_journal(DoctorReport *report, const char *root)
 {
-    char path[PATH_MAX];
+    char path[PATH_MAX], legacy[PATH_MAX];
     struct stat status;
-    if (metadata_path(root, ".roseta/commit.txn", path, sizeof(path)) == 0 && stat(path, &status) == 0)
+    int has_journal = metadata_path(root, ".roseta/journal.log", path, sizeof(path)) == 0 &&
+                      stat(path, &status) == 0;
+    int has_legacy = metadata_path(root, ".roseta/commit.txn", legacy, sizeof(legacy)) == 0 &&
+                     stat(legacy, &status) == 0;
+    if (has_journal)
         problem(report, "an interrupted commit is waiting; the next Roseta command will recover it");
+    else if (has_legacy)
+        problem(report, "an old-format journal is waiting; the next Roseta command will migrate and recover it");
 }
 
 static void check_lock(DoctorReport *report, const char *root)

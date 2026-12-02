@@ -119,7 +119,7 @@ static int open_repository(char root[PATH_MAX])
         return -1;
     }
     if (roseta_recover(root) != 0) {
-        fprintf(stderr, "Could not recover an interrupted commit. Inspect .roseta/commit.txn before continuing.\n");
+        fprintf(stderr, "Could not recover an interrupted commit. Inspect .roseta/journal.log before continuing.\n");
         return -1;
     }
     return 0;

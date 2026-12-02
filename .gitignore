@@ -14,6 +14,8 @@
 /src/tests/test_lru
 /src/tests/test_compress
 /src/tests/test_theme
+/src/tests/test_diff
+/src/tests/test_jobs
 
 # Test and coverage output
 /coverage/
