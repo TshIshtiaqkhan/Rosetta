@@ -1,99 +1,127 @@
-# Roseta
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:00F7FF,100:007CF0&height=120&section=header" />
 
-Roseta is a CLI-first mini version-control system for learning operating systems and data structures. Phase 1 (the core workflow) and Phase 2 (the friendly command layer) are implemented. Phase 3 (locking, recovery journal, background jobs, undo) is next.
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=28&duration=2500&pause=1000&color=00F7FF&center=true&vCenter=true&width=600&lines=Rosetta;A+mini+Git-style+VCS+in+C11;Built+to+learn+OS+and+DSA" />
+</p>
 
-## Build and test
+A mini Git-style version control system in C11, built as an OS lab: the
+interesting parts — SHA-256, hash tables, circular queues, an LRU cache,
+a free-list allocator, LCS diff, RLE compression, mark-and-sweep GC — are
+implemented from scratch, not pulled from a library. Linux only; the C
+standard library, POSIX, and readline are the only dependencies.
 
-Requirements: gcc, make, python3, and libreadline-dev. The CLI uses C11 and POSIX APIs.
+Phases 1–6 of the [PRD](src/docs/PRD.md) are done: core versioning,
+plain-English and fuzzy commands, locking and crash recovery, background
+jobs, branch/merge/GC, themes and the TUI, and an interactive shell.
+The optional TypeScript GUI is the only unbuilt item.
+
+## Build
+
+Requires `gcc`, `make`, `python3`, and `libreadline-dev`.
 
 ```sh
-make
-make test
-make SANITIZE=1 clean all test
+make                        # build the rosetta binary
+make test                   # C unit tests + Python integration tests
+make SANITIZE=1 clean test  # same suite under ASan/UBSan
+sudo make install           # to /usr/local/bin
+```
+
+## Try it
+
+```sh
+rosetta init demo
+cd demo
+echo "hello" > notes.txt
+rosetta add notes.txt
+rosetta commit -m "first"
+rosetta log
+rosetta                     # interactive shell, with banner
 ```
 
 ## Commands
 
-```sh
-roseta init [directory]              # Initialize here or in a new directory
-roseta add <file>...                  # Stage repository-relative files
-roseta remove <file>...               # Stage tracked-file removal
-roseta commit -m "message"            # Save the staged snapshot
-roseta commit --dry-run -m "message"  # Show what would be saved
-roseta log                            # Show commits newest first
-roseta log --limit 1                  # Show only the latest commit
-roseta tree                           # Show files and their current status
-roseta tree --depth 2 --size          # Limit depth and show sizes
-roseta tree --status                  # Show only changed, staged, or new files
-roseta tree --json                    # Machine-readable tree for the GUI
-roseta status                         # Plain summary of changes since the last save
-roseta find --larger-than 10MB        # Find files by size, age, or status
-roseta find --smaller-than 1KB
-roseta find --modified-within 7d
-roseta find --status untracked
-roseta help                           # Plain-English help with examples
-roseta help commit                    # Help for one command
-```
-
-Run commands from inside the initialized project. `add` and `remove` accept repository-relative paths and reject absolute paths, parent traversal, repository metadata paths, and symbolic-link escapes. `remove` stages removal of a committed file; removing an uncommitted staged addition cancels it. Staged records are kept in FIFO order in an in-house circular queue. File objects are named by the SHA-256 digest of the exact bytes stored, and an in-house hash table avoids repeated object storage within a multi-file `add` invocation; the filesystem remains the durable object store. Existing objects are checked before reuse. Commit records include the current POSIX user, message, timestamp, a parent ID, and the complete snapshot mapping. The core also exposes a read-back API that verifies object bytes against their SHA-256 names.
-
-Tree labels are `[staged]`, `[staged (working copy modified)]`, `[staged] path (deleted)`, `[modified]`, `[modified] path (deleted)`, `[committed]`, and `[untracked]`. The internal `.roseta/` directory is excluded. Metadata files use temporary files and atomic rename. A small commit transaction marker repairs an interrupted index/HEAD update; general locking and crash-recovery journaling remain Phase 3 work.
-
-## Plain-English commands
-
-Roseta accepts friendly phrases from the command line or the interactive prompt. Ordered rules are matched first, then exact synonyms through an in-house hash table, then fuzzy matching with Levenshtein distance (typos within distance 2).
+Everything runs inside an initialized project.
 
 ```sh
-roseta "show me files greater than 10 MB"       # find --larger-than 10MB
-roseta "show files smaller than 1 KB"           # find --smaller-than 1KB
-roseta "show me files I changed today"          # find --modified-within 1d
-roseta "show new files I haven't saved yet"     # find --status untracked
-roseta "save my work with the note fixed login" # commit -m "fixed login"
-roseta "make a new project called shop"         # init shop
-roseta "show my history"                        # log
-roseta "who saved this last?"                   # log --limit 1
-roseta "what changed since my last save?"       # status
-roseta "show me the project tree"               # tree
-roseta "show the tree two levels deep with sizes" # tree --depth 2 --size
-roseta comit -m "typo still works"              # commit (fuzzy match)
-roseta shwo my hsitory                          # log (fuzzy phrase match)
+rosetta init [dir]                  # create a repository
+rosetta add <file>...               # stage files
+rosetta remove <file>...            # stage deletions
+rosetta commit -m "msg"             # save the staged snapshot
+rosetta commit --dry-run            # preview without writing
+rosetta commit --background         # queue the commit for the background runner
+rosetta log [--limit N] [--graph]   # history, newest first
+rosetta tree [--depth N] [--size] [--status] [--json] [--watch]
+rosetta status [--memory]           # change summary; --memory adds allocator/LRU stats
+rosetta find --larger-than 10MB     # also --smaller-than, --modified-within, --status
+rosetta diff [file] [--staged]      # line diff against HEAD or the index
+rosetta size [--sort]               # per-snapshot bytes, deduplicated totals
+rosetta undo [--dry-run]            # revert the last add/remove/commit/checkout/merge
+rosetta jobs                        # background commit queue (FIFO)
+rosetta branch [name]               # list or create branches
+rosetta checkout <name>             # switch branches
+rosetta merge <name>                # three-way merge; refuses conflicts
+rosetta gc                          # drop unreachable objects and commits
+rosetta login <name> / whoami       # set / show the commit author
+rosetta doctor                      # read-only integrity check
+rosetta bench                       # time commits at 1 KB to 1 MB
+rosetta theme [name|preview|list]   # high-contrast (default), ocean, forest, sunset, mono
+rosetta autosave on|off|status [--every 10m]  # detached auto-save watcher
+rosetta tui                         # three-panel terminal UI
+rosetta help [command]              # help with examples
 ```
 
-Phrases that belong to later phases are recognized and explained instead of failing with a bare "command not found": `size`, `jobs`, `diff`, `undo`, `doctor`, `autosave`, `theme`, and the memory report. Destructive requests such as "delete everything" are refused with an explanation. Unknown input in an interactive session asks a yes/no question instead of guessing.
+Plain-English phrases and typos work too (Levenshtein distance 2):
 
-## Interactive mode
+```sh
+rosetta "save my work with the note fixed login"   # commit -m "fixed login"
+rosetta "what changed since my last save?"         # status
+rosetta "show me files greater than 10 MB"         # find --larger-than 10MB
+rosetta "undo my last save"                        # undo
+rosetta comit -m "typo"                            # still runs commit
+```
 
-Running `roseta` with no arguments in a terminal opens a `roseta>` prompt with:
+## The shell
 
-- Arrow-key history, persisted in `.roseta/history`.
-- Tab completion for command names, command options, and file paths.
-- Quoted arguments, so `commit -m "two words"` works.
-- Plain-English phrases and fuzzy matching, with a yes/no confirmation before running a guessed command.
-- `exit`, `quit`, or Ctrl-D to leave.
+`rosetta` with no arguments opens an interactive shell, prompted
+`rosetta (<project>:<branch>)>` inside a repository:
 
-## Phase 1 OS and DSA map
+- Plain commands (`ls`, `cd`, `grep`, ...) run as a normal POSIX shell.
+- `rosetta <command>` runs a VCS command. Pipes (`|`), redirection
+  (`<`, `>`, `>>`, `2>`), chaining (`&&`, `||`, `;`), history, and Tab
+  completion all work.
+- Startup shows a neofetch-style banner (`--quiet` skips it, `--animate`
+  waves the mascot) and tints the terminal background to the theme.
+- Ctrl-C cancels only the current command; `exit [code]` or Ctrl-D leaves.
 
-| Feature | OS topic | DSA |
-| --- | --- | --- |
-| `init` | Directories, inodes, `mkdir()` | Tree |
-| `add` | `open()`, `read()`, `write()` | Queue (staging list) |
-| `commit` | Persistent storage | Hash table (object store) |
-| `log` | Persistent commit metadata and history reads | Parent-pointer traversal |
-| `tree` | `opendir()`, `readdir()`, `stat()` | Depth-first traversal |
-| SHA-256 and deduplication | Data integrity, storage efficiency | Hashing |
+Long output pages through `$PAGER` on a TTY. Colour needs a TTY and turns
+off under `NO_COLOR` or `TERM=dumb`.
 
-## Phase 2 OS and DSA map
+## What it teaches
 
-| Feature | OS topic | DSA |
-| --- | --- | --- |
-| Plain-English commands and fuzzy matching | Shell and command interpreter | Hash map, Levenshtein distance |
-| `tree` flags | Filesystem traversal, I/O formatting | Tree |
-| Readline history and completion | Terminal and I/O handling | Hash map (completion) |
-| Guided mode | Command interpretation, user input handling | Decision tree |
-| Synonym table | Command dispatch | Hash map |
-| Plain-English file queries | Command interpretation, pattern matching | Ordered rule list |
-| `find` | File metadata, `stat()`, directory traversal | Tree traversal, filter pipeline |
+| Idea | Where |
+| --- | --- |
+| SHA-256 content addressing and dedup | object store, read-back verification |
+| FIFO circular queue | staging index, background jobs, autosave |
+| Hash table | synonym lookup, per-add dedup |
+| Levenshtein distance | fuzzy command matching |
+| `flock`, write-ahead journal, atomic `rename()` | locking, crash recovery, commits |
+| Commit DAG, merge-base, three-way merge | branch / checkout / merge |
+| Mark-and-sweep reachability | `gc` |
+| LRU + first-fit free-list allocator (1 MiB arena) | commit cache, `status --memory` |
+| LCS dynamic programming | `diff` |
+| Run-length encoding | object compression |
+| `mmap()` | large object reads (64 KiB and up) |
+| `fork`/`execvp`/`waitpid`, `pipe`/`dup2`, `sigaction` | shell, background commits |
+| WCAG AA contrast, `isatty()` | themes and colour policy |
 
-## Next phase
+The full feature-by-feature mapping lives in the [PRD](src/docs/PRD.md).
 
-Phase 3 adds the lock file, crash-recovery journal, FIFO background jobs and `jobs`, checksum verification on read, and `undo`. Phase 4 adds diff, branches, the LRU cache, garbage collection, compression, memory mapping, users, permissions, the custom allocator, and size reports. Phase 5 adds the TUI, themes, `doctor`, `bench`, auto-save, and the optional TypeScript GUI.
+## Docs
+
+- `src/docs/PRD.md` — requirements, phase by phase, with the OS/DSA mapping
+- `src/docs/architecture.md` — modules, `.rosetta/` layout, data flows
+- `src/docs/status.md` — what is done and how it is verified
+- `src/docs/learn.md` — walkthrough of the Phase 1 concepts
+- `useit.md` — detailed usage guide with an example per command
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:007CF0,100:00F7FF&height=120&section=footer" />
