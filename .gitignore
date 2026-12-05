@@ -1,0 +1,34 @@
+# C build artifacts
+*.o
+*.a
+*.so
+*.out
+/roseta
+/build/
+/src/tests/test_sha256
+/src/tests/test_stage_queue
+/src/tests/test_hash_table
+/src/tests/test_object_read
+/src/tests/test_parser
+/src/tests/test_allocator
+/src/tests/test_lru
+/src/tests/test_compress
+/src/tests/test_theme
+/src/tests/test_diff
+/src/tests/test_jobs
+
+# Test and coverage output
+/coverage/
+*.gcda
+*.gcno
+*.gcov
+
+# Optional GUI dependencies and build output
+/gui/node_modules/
+/gui/dist/
+/gui/build/
+
+# Editor and OS files
+.DS_Store
+*.swp
+*.swo
