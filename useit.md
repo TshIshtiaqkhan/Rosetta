@@ -1,10 +1,18 @@
-# How to use Roseta
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:00F7FF,100:007CF0&height=120&section=header" />
 
-Roseta is a small version-control tool. You stage files, save snapshots, and
-look back at history. Everything lives in a `.roseta/` folder inside your
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=28&duration=2500&pause=1000&color=00F7FF&center=true&vCenter=true&width=600&lines=Rosetta;How+to+use+it;Stage,+save,+look+back" />
+</p>
+
+# How to use Rosetta
+
+Rosetta is a small version-control tool. You stage files, save snapshots, and
+look back at history. Everything lives in a `.rosetta/` folder inside your
 project.
 
 ## 1. Build it
+
+You need `gcc`, `make`, `libreadline-dev`, `pkg-config`, and `python3` (for tests).
 
 From this folder:
 
@@ -12,16 +20,19 @@ From this folder:
 make
 ```
 
-Then make the command available everywhere:
+Then make the command available everywhere (or install it into `/usr/local/bin`):
 
 ```bash
 export PATH="$PWD:$PATH"
+# or:
+sudo make install
 ```
 
 Check it:
 
 ```bash
-roseta help
+rosetta help
+rosetta help commit
 ```
 
 ## 2. Quick start
@@ -32,15 +43,17 @@ Create a project and save your first snapshot:
 mkdir ~/my-project
 cd ~/my-project
 
-roseta init
-roseta login YourName
+rosetta init
+rosetta login YourName
+rosetta whoami
 
 echo "hello" > notes.txt
-roseta add notes.txt
-roseta commit -m "first note"
+rosetta add notes.txt
+rosetta commit --dry-run -m "first note"   # preview before saving
+rosetta commit -m "first note"
 
-roseta log
-roseta tree
+rosetta log
+rosetta tree
 ```
 
 You should see the commit ID, and `tree` should label `notes.txt` as
@@ -50,21 +63,23 @@ You should see the commit ID, and `tree` should label `notes.txt` as
 
 | Task | Command |
 | --- | --- |
-| Create a project | `roseta init` |
-| Set your name | `roseta login Ada` |
-| Stage files | `roseta add notes.txt other.txt` |
-| Unstage / mark for deletion | `roseta remove old.txt` |
-| Save a snapshot | `roseta commit -m "what changed"` |
-| See history | `roseta log` |
-| See files and status | `roseta tree` |
-| See only changes | `roseta status` |
-| Compare with last save | `roseta diff` |
-| Show help | `roseta help` |
+| Create a project | `rosetta init [directory]` |
+| Set / check your name | `rosetta login Ada` / `rosetta whoami` |
+| Stage files | `rosetta add notes.txt other.txt` |
+| Unstage / mark for deletion | `rosetta remove old.txt` |
+| Preview a snapshot | `rosetta commit --dry-run -m "what changed"` |
+| Save a snapshot | `rosetta commit -m "what changed"` |
+| See history | `rosetta log [--limit N \| -n N \| --graph]` |
+| See files and status | `rosetta tree [--depth N] [--size] [--status] [--json]` |
+| See only changes | `rosetta status [--memory]` |
+| Compare with last save | `rosetta diff [file] [--staged]` |
+| Show help | `rosetta help [command]` |
 
 Status labels mean:
 
 - `[committed]` — saved and unchanged
 - `[staged]` — ready for the next snapshot
+- `[staged (working copy modified)]` — staged, then edited again on disk
 - `[modified]` — changed since the last snapshot
 - `[untracked]` — new file, not added yet
 
@@ -74,135 +89,184 @@ Status labels mean:
 # edit a file
 echo "more text" >> notes.txt
 
-roseta status          # shows [modified]
-roseta diff            # shows the added lines
-roseta add notes.txt
-roseta commit -m "add more text"
-roseta log             # newest snapshot on top
+rosetta status          # shows [modified]
+rosetta diff            # shows unstaged changes against HEAD
+rosetta add notes.txt
+rosetta diff --staged   # shows staged changes against HEAD
+rosetta commit -m "add more text"
+rosetta log --limit 1   # latest snapshot on top
+rosetta tree --depth 2 --size
 ```
+
+Use `rosetta tree --json` when you want machine-readable tree output.
 
 ## 5. Branches
 
 ```bash
-roseta branch feature
-roseta checkout feature
+rosetta branch           # list branches
+rosetta branch feature   # create branch
+rosetta checkout feature
 
 echo "feature work" > feature.txt
-roseta add feature.txt
-roseta commit -m "feature work"
+rosetta add feature.txt
+rosetta commit -m "feature work"
 
-roseta checkout main
-roseta merge feature
-roseta log --graph
+rosetta checkout main
+rosetta merge feature
+rosetta log --graph
 ```
 
-`log --graph` draws the history with `HEAD` and branch labels.
+`log --graph` draws the history with `HEAD` and branch labels. `merge` performs
+a three-way merge and refuses conflicts without modifying files.
 
 ## 6. Undo
 
 ```bash
-roseta undo --dry-run   # preview
-roseta undo             # restore the previous state
+rosetta undo --dry-run   # preview what would be restored
+rosetta undo             # restore the previous add, remove, commit, checkout, or merge
 ```
 
 ## 7. Background commits
 
 ```bash
-roseta add notes.txt
-roseta commit -m "background save" --background
-roseta jobs
+rosetta add notes.txt
+rosetta commit -m "background save" --background
+rosetta jobs
 ```
 
-Jobs run in the order they were queued.
+Jobs run in FIFO order (the order they were queued).
 
 ## 8. Finding and cleaning
 
 ```bash
-roseta find --larger-than 10MB
-roseta find --modified-within 7d
-roseta find --status untracked
+rosetta find --larger-than 10MB
+rosetta find --smaller-than 1KB
+rosetta find --modified-within 7d
+rosetta find --status untracked
 
-roseta size --sort
-roseta gc
+rosetta size --sort
+rosetta gc
 ```
 
 ## 9. Themes
 
 ```bash
-roseta theme                  # list themes
-roseta theme preview          # show each label
-roseta theme high-contrast    # choose one
+rosetta theme                  # list themes (ocean, forest, sunset, mono, high-contrast)
+rosetta theme list             # list themes
+rosetta theme preview          # show each label
+rosetta theme high-contrast    # choose one
 ```
 
-The choice is remembered in `.roseta/config`.
+The default theme is `high-contrast`. The choice is remembered in
+`.rosetta/config`.
 
 Colour is disabled automatically when output is not a terminal, or when
-`NO_COLOR` is set:
+`NO_COLOR`, `ROSETTA_NO_COLOR`, or `TERM=dumb` is set:
 
 ```bash
-NO_COLOR=1 roseta tree
-roseta tree | cat
+NO_COLOR=1 rosetta tree
+rosetta tree | cat
 ```
 
-## 10. Health check and benchmark
+## 10. Health check, memory, and benchmark
 
 ```bash
-roseta doctor    # checks for missing or damaged data
-roseta bench     # times snapshots at several file sizes
+rosetta doctor           # read-only check for missing or damaged data
+rosetta status --memory  # arena size, allocator blocks, fragmentation, LRU stats
+rosetta bench            # times add+commit at 1 KB, 10 KB, 100 KB, and 1 MB
 ```
 
 ## 11. Watch mode and auto-save
 
-Watch the tree and refresh when files change:
+Watch the tree and refresh when files change (polling interval in ms, 50–60000):
 
 ```bash
-roseta tree --watch --interval 200
+rosetta tree --watch --interval 200
 ```
 
 Press `Ctrl-C` to stop.
 
-Auto-save works in the background:
+Auto-save works in the background (accepts durations like `30s`, `10m`, `2h`, `1d`):
 
 ```bash
-roseta autosave on --every 1s
-roseta autosave status
+rosetta autosave on --every 1s
+rosetta autosave status
 
 echo "changed" >> notes.txt
 sleep 3
-roseta log
+rosetta log
 
-roseta autosave off
+rosetta autosave off
 ```
 
-A snapshot is only created when something actually changed.
+`rosetta autosave --every 10m` also turns auto-save on with that interval. A
+snapshot is only created when something actually changed.
 
-## 12. Terminal UI and shell
+## 12. Terminal UI and interactive shell
 
 ```bash
-roseta tui      # three-panel view: r refreshes, q quits
-roseta shell    # interactive shell
+rosetta tui          # three-panel view: r refreshes, q or Ctrl-C quits
+rosetta              # interactive Rosetta shell with startup banner
+rosetta --quiet      # interactive shell without startup banner
+rosetta --animate    # interactive shell with animated mascot banner
+rosetta shell        # explicit shell command (also supports --quiet / --animate)
 ```
 
-Inside `roseta shell` you also get:
+Inside the `rosetta>` prompt (`rosetta (<project>:<branch>)>` inside a repo),
+normal shell commands and Rosetta VCS commands stay cleanly separated:
+
+- **Shell commands run directly:** `cd`, `pwd`, `ls`, `mkdir`, `whoami`, `find`,
+  `diff`, `cat`, `grep`, etc. execute normally like any POSIX shell.
+- **`rosetta ...` runs VCS commands:** Anything after `rosetta` (such as
+  `rosetta init`, `rosetta commit -m "first"`, `rosetta whoami`,
+  `rosetta "show my history"`, `rosetta log | grep fix`) runs as a Rosetta VCS
+  command.
+
+On a terminal it tints the terminal background to match the active theme
+(`#000012` for default `high-contrast`, or `#1c0505` for `ocean`) and
+colors the prompt (restoring your original terminal
+color when you `exit`), prints the neofetch-style `ROSETTA` splash screen with
+the 8-bit pixel mascot and 16-color palette (skipped by `--quiet` / `-q`,
+`NO_COLOR`, or piped output; compact `30x26` two-column layout below 94 columns;
+`--animate` waves the mascot), and supports Readline arrow-key history (saved in
+`.rosetta/history`), Tab completion, command chaining (`&&`, `||`, `;`), pipes
+(`|`), redirections (`<`, `>`, `>>`, `2>`), `Ctrl-C` to cancel a running command
+without closing the shell, and `exit [code]`:
 
 ```text
-pwd
-ls
-cd ..
-exit
+whoami                         # runs system /usr/bin/whoami
+mkdir -p demo && cd demo       # normal shell commands (cd, ls, mkdir, pwd)
+rosetta init                   # VCS command via 'rosetta <cmd>'
+rosetta whoami                 # Rosetta author
+rosetta log | grep fix
+rosetta find --larger-than 10MB > big.txt
+exit                           # returns the last command's exit code (or e.g. exit 0)
 ```
 
-## 13. Plain English
+## 13. Plain English and fuzzy matching
 
-Roseta understands simple phrases:
+Rosetta understands simple phrases, file queries, and typos within Levenshtein
+distance 2:
 
 ```bash
-roseta show my history
-roseta show me the project tree
-roseta what changed since my last save
-roseta is my project healthy
-roseta make it pretty
+rosetta "show me files greater than 10 MB"
+rosetta "show files smaller than 1 KB"
+rosetta "show me files I changed today"
+rosetta "show new files I haven't saved yet"
+rosetta "save my work with the note fixed login"
+rosetta "make a new project called shop"
+rosetta show my history
+rosetta show me the project tree
+rosetta what changed since my last save
+rosetta is my project healthy
+rosetta make it pretty
+rosetta open rosetta
+rosetta open rosetta without the banner
+rosetta comit -m "typo still works"
 ```
+
+Destructive requests like `"delete everything"` are refused with an explanation.
+Unknown input in interactive mode asks a yes/no question instead of guessing.
 
 ## 14. Run the tests
 
@@ -218,8 +282,11 @@ make SANITIZE=1 clean test
 
 ## 15. Tips
 
-- Run `roseta` from inside the project you initialized.
-- Use `roseta help <command>` for one command, e.g. `roseta help commit`.
-- Long output pages through `less`. Skip it with `ROSETA_NO_PAGER=1 roseta log`.
-- If a command says no repository was found, run `roseta init` in the
-  project folder first.
+- Run `rosetta` from inside the project you initialized.
+- Use `rosetta help <command>` for one command, e.g. `rosetta help commit`.
+- Long output pages through `$PAGER` or `less -FRX` on a terminal. Skip it with `ROSETTA_NO_PAGER=1 rosetta log`.
+- Commits are restricted to the repository owner UID stored in `.rosetta/config` (or root), and commit files are stored read-only (`0400`).
+- If a command says no repository was found, run `rosetta init` in the project folder first.
+- The optional TypeScript GUI (`gui/`) is not built yet; `rosetta tree --json` provides JSON output today.
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:007CF0,100:00F7FF&height=120&section=footer" />
