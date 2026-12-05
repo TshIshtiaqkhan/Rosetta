@@ -1,10 +1,10 @@
-# 📜 **Rosetta**: Product Requirements Document
+# 📜 **Roseta**: Product Requirements Document
 
 > **A small, production-grade version control system that teaches operating systems and data structures by doing.**
 
 |  |  |
 | --- | --- |
-| **Product** | **Rosetta** (mini VCS, Git-inspired) |
+| **Product** | **Roseta** (mini VCS, Git-inspired) |
 | **Type** | OS lab project (C, CLI-first, optional GUI) |
 | **Version** | 1.3 (draft) |
 | **Owner** | *Your name* |
@@ -100,6 +100,7 @@ Foundation   Usability    Reliability  Advanced    Interface
 | F1.1 | Directories, inodes, `mkdir()` | Tree |
 | F1.2 | `open()`, `read()`, `write()` | Queue (staging list) |
 | F1.3 | Persistent storage | Hash table (object store) |
+| F1.4 | Persistent commit metadata and history reads | Parent-pointer traversal |
 | F1.5 | `opendir()`, `readdir()`, `stat()` | Depth-first traversal |
 | F1.6, F1.7 | Data integrity, storage efficiency | Hashing |
 
