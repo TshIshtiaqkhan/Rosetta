@@ -1,127 +1,74 @@
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:00F7FF,100:007CF0&height=120&section=header" />
 
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=28&duration=2500&pause=1000&color=00F7FF&center=true&vCenter=true&width=600&lines=Rosetta;A+mini+Git-style+VCS+in+C11;Built+to+learn+OS+and+DSA" />
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=28&duration=2500&pause=1000&color=00F7FF&center=true&vCenter=true&width=600&lines=Rosetta;Own+the+terminal;A+shell+with+a+mini+Git+inside" />
 </p>
 
-A mini Git-style version control system in C11, built as an OS lab: the
-interesting parts — SHA-256, hash tables, circular queues, an LRU cache,
-a free-list allocator, LCS diff, RLE compression, mark-and-sweep GC — are
-implemented from scratch, not pulled from a library. Linux only; the C
-standard library, POSIX, and readline are the only dependencies.
+Rosetta is an interactive terminal shell written from scratch in C11 —
+its own tokenizer, pipelines, redirection, and signal handling, with no
+system shell and no ncurses underneath. It also carries a mini
+Git-style version-control system built the same way: every hash, queue,
+cache, and allocator is hand-rolled. Linux only; C11, POSIX, and
+readline are the only dependencies.
 
-Phases 1–6 of the [PRD](src/docs/PRD.md) are done: core versioning,
-plain-English and fuzzy commands, locking and crash recovery, background
-jobs, branch/merge/GC, themes and the TUI, and an interactive shell.
-The optional TypeScript GUI is the only unbuilt item.
+## The shell
 
-## Build
+```text
+$ rosetta init demo && cd demo
+$ rosetta
+rosetta (demo:main)> echo "hello" > notes.txt
+rosetta (demo:main)> rosetta add notes.txt
+Staged notes.txt
+rosetta (demo:main)> rosetta commit -m "first"
+Committed as 6e2a91c4d0e2
+rosetta (demo:main)> rosetta "what changed since my last save?"
+rosetta (demo:main)> pwd
+/home/you/demo
+```
+
+- **Real pipelines and redirection** — `|`, `<`, `>`, `>>`, `2>`, and
+  `&&` / `||` / `;` chaining, built on `pipe()`, `dup2()`,
+  `fork()`/`execvp()`/`waitpid()`.
+- **Plain commands stay plain** — `ls`, `grep`, anything on `$PATH`
+  runs as itself. `rosetta <cmd>` runs a version-control command, and
+  plain English works too: `rosetta "show my history"`.
+- **Ctrl-C kills the command, not the shell** — `sigaction()` cancels
+  the foreground child or the current input line and returns to the
+  prompt; `exit [code]` leaves for real.
+- **A prompt with context** — `rosetta (<project>:<branch>)>` follows
+  you across `cd` and `checkout`, colored by your theme.
+- **Line editing that remembers** — Readline tab completion and a
+  1000-entry history persisted to `.rosetta/history`.
+- **A startup worth watching** — ASCII title, waving pixel mascot
+  (`--animate`), system info panel, palette bar, and an `OSC 11`
+  terminal tint in your theme's colors. `--quiet` skips all of it.
+
+## Try it
 
 Requires `gcc`, `make`, `python3`, and `libreadline-dev`.
 
 ```sh
-make                        # build the rosetta binary
-make test                   # C unit tests + Python integration tests
-make SANITIZE=1 clean test  # same suite under ASan/UBSan
-sudo make install           # to /usr/local/bin
+make && make test
+sudo make install    # or run ./rosetta from the repo
+rosetta              # enter the shell
 ```
 
-## Try it
+## The mini Git inside
+
+Same rule as the shell: everything hand-rolled, nothing borrowed —
+SHA-256 content addressing, a FIFO staging queue, hash tables, an LRU
+cache, a free-list allocator, LCS diff, RLE compression, mark-and-sweep
+GC, `flock()` locking, and a write-ahead journal.
 
 ```sh
-rosetta init demo
-cd demo
-echo "hello" > notes.txt
-rosetta add notes.txt
-rosetta commit -m "first"
-rosetta log
-rosetta                     # interactive shell, with banner
+rosetta add|remove|commit          # stage and save snapshots
+rosetta log|tree|status|diff       # inspect history and changes
+rosetta branch|checkout|merge      # branches, three-way merge
+rosetta gc|doctor|bench|undo       # clean, verify, benchmark, revert
+rosetta theme <name>               # high-contrast (default), ocean, forest, sunset, mono
 ```
 
-## Commands
-
-Everything runs inside an initialized project.
-
-```sh
-rosetta init [dir]                  # create a repository
-rosetta add <file>...               # stage files
-rosetta remove <file>...            # stage deletions
-rosetta commit -m "msg"             # save the staged snapshot
-rosetta commit --dry-run            # preview without writing
-rosetta commit --background         # queue the commit for the background runner
-rosetta log [--limit N] [--graph]   # history, newest first
-rosetta tree [--depth N] [--size] [--status] [--json] [--watch]
-rosetta status [--memory]           # change summary; --memory adds allocator/LRU stats
-rosetta find --larger-than 10MB     # also --smaller-than, --modified-within, --status
-rosetta diff [file] [--staged]      # line diff against HEAD or the index
-rosetta size [--sort]               # per-snapshot bytes, deduplicated totals
-rosetta undo [--dry-run]            # revert the last add/remove/commit/checkout/merge
-rosetta jobs                        # background commit queue (FIFO)
-rosetta branch [name]               # list or create branches
-rosetta checkout <name>             # switch branches
-rosetta merge <name>                # three-way merge; refuses conflicts
-rosetta gc                          # drop unreachable objects and commits
-rosetta login <name> / whoami       # set / show the commit author
-rosetta doctor                      # read-only integrity check
-rosetta bench                       # time commits at 1 KB to 1 MB
-rosetta theme [name|preview|list]   # high-contrast (default), ocean, forest, sunset, mono
-rosetta autosave on|off|status [--every 10m]  # detached auto-save watcher
-rosetta tui                         # three-panel terminal UI
-rosetta help [command]              # help with examples
-```
-
-Plain-English phrases and typos work too (Levenshtein distance 2):
-
-```sh
-rosetta "save my work with the note fixed login"   # commit -m "fixed login"
-rosetta "what changed since my last save?"         # status
-rosetta "show me files greater than 10 MB"         # find --larger-than 10MB
-rosetta "undo my last save"                        # undo
-rosetta comit -m "typo"                            # still runs commit
-```
-
-## The shell
-
-`rosetta` with no arguments opens an interactive shell, prompted
-`rosetta (<project>:<branch>)>` inside a repository:
-
-- Plain commands (`ls`, `cd`, `grep`, ...) run as a normal POSIX shell.
-- `rosetta <command>` runs a VCS command. Pipes (`|`), redirection
-  (`<`, `>`, `>>`, `2>`), chaining (`&&`, `||`, `;`), history, and Tab
-  completion all work.
-- Startup shows a neofetch-style banner (`--quiet` skips it, `--animate`
-  waves the mascot) and tints the terminal background to the theme.
-- Ctrl-C cancels only the current command; `exit [code]` or Ctrl-D leaves.
-
-Long output pages through `$PAGER` on a TTY. Colour needs a TTY and turns
-off under `NO_COLOR` or `TERM=dumb`.
-
-## What it teaches
-
-| Idea | Where |
-| --- | --- |
-| SHA-256 content addressing and dedup | object store, read-back verification |
-| FIFO circular queue | staging index, background jobs, autosave |
-| Hash table | synonym lookup, per-add dedup |
-| Levenshtein distance | fuzzy command matching |
-| `flock`, write-ahead journal, atomic `rename()` | locking, crash recovery, commits |
-| Commit DAG, merge-base, three-way merge | branch / checkout / merge |
-| Mark-and-sweep reachability | `gc` |
-| LRU + first-fit free-list allocator (1 MiB arena) | commit cache, `status --memory` |
-| LCS dynamic programming | `diff` |
-| Run-length encoding | object compression |
-| `mmap()` | large object reads (64 KiB and up) |
-| `fork`/`execvp`/`waitpid`, `pipe`/`dup2`, `sigaction` | shell, background commits |
-| WCAG AA contrast, `isatty()` | themes and colour policy |
-
-The full feature-by-feature mapping lives in the [PRD](src/docs/PRD.md).
-
-## Docs
-
-- `src/docs/PRD.md` — requirements, phase by phase, with the OS/DSA mapping
-- `src/docs/architecture.md` — modules, `.rosetta/` layout, data flows
-- `src/docs/status.md` — what is done and how it is verified
-- `src/docs/learn.md` — walkthrough of the Phase 1 concepts
-- `useit.md` — detailed usage guide with an example per command
+The full command reference lives in [useit.md](useit.md); the design in
+the [PRD](src/docs/PRD.md) and the [architecture notes](src/docs/architecture.md).
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:007CF0,100:00F7FF&height=120&section=footer" />
