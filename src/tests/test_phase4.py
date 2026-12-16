@@ -4,22 +4,22 @@ import pathlib
 import subprocess
 import tempfile
 
-ROSETA = pathlib.Path(__file__).resolve().parents[2] / "roseta"
+ROSETTA = pathlib.Path(__file__).resolve().parents[2] / "rosetta"
 
 
 def run(cwd, *args, expected=0):
-    result = subprocess.run([str(ROSETA), *args], cwd=cwd, text=True, capture_output=True)
+    result = subprocess.run([str(ROSETTA), *args], cwd=cwd, text=True, capture_output=True)
     if result.returncode != expected:
         raise AssertionError(f"{args}: expected {expected}, got {result.returncode}\n{result.stdout}\n{result.stderr}")
     return result
 
 
 def object_path(root, content):
-    return root / ".roseta" / "objects" / hashlib.sha256(content).hexdigest()
+    return root / ".rosetta" / "objects" / hashlib.sha256(content).hexdigest()
 
 
 def set_config(root, key, value):
-    config = root / ".roseta" / "config"
+    config = root / ".rosetta" / "config"
     lines = [line for line in config.read_text(encoding="utf-8").splitlines()
              if not line.startswith(key + " ")]
     lines.append(f"{key} {value.encode().hex()}")
@@ -27,7 +27,7 @@ def set_config(root, key, value):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="roseta-phase4-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="rosetta-phase4-") as temporary:
         root = pathlib.Path(temporary)
         run(root, "init")
 
@@ -77,7 +77,7 @@ def main():
         assert "Largest snapshots first" in run(root, "size", "--sort").stdout
 
         # F4.8 committed snapshots are read-only.
-        commits = root / ".roseta" / "commits"
+        commits = root / ".rosetta" / "commits"
         for path in commits.iterdir():
             if path.is_file():
                 assert path.stat().st_mode & 0o777 == 0o400, path
@@ -86,17 +86,17 @@ def main():
         memory = run(root, "status", "--memory").stdout
         assert "Arena size" in memory and "In use" in memory and "Fragmentation" in memory
         assert "Commit cache" in memory and "Allocator errors:  0" in memory
-        assert "status-memory" not in run(root, "how", "much", "memory", "is", "roseta", "using").stdout
-        assert "Arena size" in run(root, "how", "much", "memory", "is", "roseta", "using").stdout
+        assert "status-memory" not in run(root, "how", "much", "memory", "is", "rosetta", "using").stdout
+        assert "Arena size" in run(root, "how", "much", "memory", "is", "rosetta", "using").stdout
 
         # F4.12 only the owner may commit.
-        head = (root / ".roseta" / "refs" / "HEAD").read_text(encoding="utf-8")
+        head = (root / ".rosetta" / "refs" / "HEAD").read_text(encoding="utf-8")
         (root / "other.txt").write_text("other\n", encoding="utf-8")
         run(root, "add", "other.txt")
         set_config(root, "owner", "123456")
         blocked = run(root, "commit", "-m", "not allowed", expected=1)
         assert "Could not create commit" in blocked.stderr
-        assert (root / ".roseta" / "refs" / "HEAD").read_text(encoding="utf-8") == head
+        assert (root / ".rosetta" / "refs" / "HEAD").read_text(encoding="utf-8") == head
         set_config(root, "owner", str(os.getuid()))
         run(root, "commit", "-m", "allowed again")
 
@@ -147,10 +147,10 @@ def main():
         run(root, "add", "notes.txt")
         run(root, "commit", "-m", "topic edit")
         run(root, "checkout", "main")
-        head_before = (root / ".roseta" / "refs" / "HEAD").read_text(encoding="utf-8")
+        head_before = (root / ".rosetta" / "refs" / "HEAD").read_text(encoding="utf-8")
         conflict = run(root, "merge", "topic", expected=1)
         assert "changed in both branches" in conflict.stdout
-        assert (root / ".roseta" / "refs" / "HEAD").read_text(encoding="utf-8") == head_before
+        assert (root / ".rosetta" / "refs" / "HEAD").read_text(encoding="utf-8") == head_before
 
         # Merging a missing branch fails in plain English.
         assert "no branch named" in run(root, "merge", "ghost", expected=1).stderr

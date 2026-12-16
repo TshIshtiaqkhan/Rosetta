@@ -19,7 +19,7 @@
 
 static long lock_timeout_ms(void)
 {
-    const char *value = getenv("ROSETA_LOCK_TIMEOUT_MS");
+    const char *value = getenv("ROSETTA_LOCK_TIMEOUT_MS");
     if (value == NULL || value[0] == '\0') return 2000;
     char *end;
     errno = 0;
@@ -36,12 +36,12 @@ static void sleep_milliseconds(long milliseconds)
     while (nanosleep(&delay, &delay) != 0 && errno == EINTR) { }
 }
 
-int roseta_lock_acquire(const char *root, RosetaLock *lock)
+int rosetta_lock_acquire(const char *root, RosettaLock *lock)
 {
     if (root == NULL || lock == NULL) return -1;
     lock->fd = -1;
     char path[PATH_MAX];
-    int written = snprintf(path, sizeof(path), "%s/.roseta/lock", root);
+    int written = snprintf(path, sizeof(path), "%s/.rosetta/lock", root);
     if (written < 0 || (size_t)written >= sizeof(path)) return -1;
     int fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
     if (fd < 0) return -1;
@@ -64,7 +64,7 @@ int roseta_lock_acquire(const char *root, RosetaLock *lock)
     return 0;
 }
 
-void roseta_lock_release(RosetaLock *lock)
+void rosetta_lock_release(RosettaLock *lock)
 {
     if (lock == NULL || lock->fd < 0) return;
     (void)flock(lock->fd, LOCK_UN);

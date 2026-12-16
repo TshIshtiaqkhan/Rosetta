@@ -56,25 +56,25 @@ static int capture(int (*render)(const char *root, void *context), const char *r
 static int render_tree(const char *root, void *context)
 {
     (void)context;
-    RosetaTreeOptions options;
+    RosettaTreeOptions options;
     memset(&options, 0, sizeof(options));
     options.show_size = 1;
-    return roseta_tree_with_options(root, &options);
+    return rosetta_tree_with_options(root, &options);
 }
 
 static int render_status(const char *root, void *context)
 {
     (void)context;
-    RosetaTreeOptions options;
+    RosettaTreeOptions options;
     memset(&options, 0, sizeof(options));
     options.status_only = 1;
-    return roseta_tree_with_options(root, &options);
+    return rosetta_tree_with_options(root, &options);
 }
 
 static int render_history(const char *root, void *context)
 {
     (void)context;
-    return roseta_log_limit(root, TUI_HISTORY);
+    return rosetta_log_limit(root, TUI_HISTORY);
 }
 
 static unsigned int panel_lines(int rows)
@@ -86,7 +86,7 @@ static unsigned int panel_lines(int rows)
 /* Prints at most max_lines complete lines of text. */
 static unsigned int print_panel(const char *title, const char *text, unsigned int max_lines)
 {
-    printf("%s%s%s\n", roseta_theme_bold(), title, roseta_theme_reset());
+    printf("%s%s%s\n", rosetta_theme_bold(), title, rosetta_theme_reset());
     if (text == NULL || text[0] == '\0') {
         puts("  (empty)");
         return 1;
@@ -111,12 +111,12 @@ static void draw(const char *root, unsigned int rows, unsigned int columns)
 {
     (void)columns;
     Captured tree = {0}, status = {0}, history = {0};
-    (void)roseta_theme_init(root);
+    (void)rosetta_theme_init(root);
     unsigned int height = panel_lines((int)rows);
 
-    fputs(roseta_theme_clear_screen(), stdout);
-    fputs(roseta_theme_hide_cursor(), stdout);
-    printf("%sRoseta%s  %s\n", roseta_theme_bold(), roseta_theme_reset(), root);
+    fputs(rosetta_theme_clear_screen(), stdout);
+    fputs(rosetta_theme_hide_cursor(), stdout);
+    printf("%sRosetta%s  %s\n", rosetta_theme_bold(), rosetta_theme_reset(), root);
     puts("Panels: files | status | history.   r refresh   q quit");
     putchar('\n');
 
@@ -131,18 +131,18 @@ static void draw(const char *root, unsigned int rows, unsigned int columns)
     if (capture(render_history, root, NULL, &history) == 0) {
         (void)print_panel("History", history.data, height);
     }
-    fputs(roseta_theme_show_cursor(), stdout);
+    fputs(rosetta_theme_show_cursor(), stdout);
     fflush(stdout);
     free(tree.data);
     free(status.data);
     free(history.data);
 }
 
-int roseta_tui(const char *root)
+int rosetta_tui(const char *root)
 {
     if (root == NULL) return -1;
     if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
-        fputs("The terminal view needs an interactive terminal. Try 'roseta tree' or 'roseta status'.\n", stderr);
+        fputs("The terminal view needs an interactive terminal. Try 'rosetta tree' or 'rosetta status'.\n", stderr);
         return 1;
     }
 
@@ -176,8 +176,8 @@ int roseta_tui(const char *root)
     }
 
     (void)tcsetattr(STDIN_FILENO, TCSANOW, &original);
-    fputs(roseta_theme_clear_screen(), stdout);
-    fputs(roseta_theme_show_cursor(), stdout);
+    fputs(rosetta_theme_clear_screen(), stdout);
+    fputs(rosetta_theme_show_cursor(), stdout);
     fflush(stdout);
     return result;
 }

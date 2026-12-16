@@ -104,14 +104,14 @@ static int mark_head_file(const char *path, IdQueue *queue)
     return result;
 }
 
-static int mark_hash(RosetaHashTable *objects, const char *hash)
+static int mark_hash(RosettaHashTable *objects, const char *hash)
 {
     if (!valid_hash(hash)) return 0;
-    if (roseta_hash_table_contains(objects, hash)) return 0;
-    return roseta_hash_table_insert(objects, hash);
+    if (rosetta_hash_table_contains(objects, hash)) return 0;
+    return rosetta_hash_table_insert(objects, hash);
 }
 
-static int mark_index_data(const char *data, size_t length, RosetaHashTable *objects)
+static int mark_index_data(const char *data, size_t length, RosettaHashTable *objects)
 {
     size_t start = 0;
     while (start < length) {
@@ -132,7 +132,7 @@ static int mark_index_data(const char *data, size_t length, RosetaHashTable *obj
     return 0;
 }
 
-static int mark_index_file(const char *path, RosetaHashTable *objects)
+static int mark_index_file(const char *path, RosettaHashTable *objects)
 {
     char *data;
     size_t length;
@@ -142,7 +142,7 @@ static int mark_index_file(const char *path, RosetaHashTable *objects)
     return result;
 }
 
-static int sweep_directory(const char *root, const char *relative, RosetaHashTable *keep, size_t *removed)
+static int sweep_directory(const char *root, const char *relative, RosettaHashTable *keep, size_t *removed)
 {
     char directory[PATH_MAX];
     if (path_join(root, relative, directory, sizeof(directory)) != 0) return -1;
@@ -152,7 +152,7 @@ static int sweep_directory(const char *root, const char *relative, RosetaHashTab
     int result = 0;
     while ((entry = readdir(dir)) != NULL) {
         if (entry->d_name[0] == '.' || !valid_hash(entry->d_name)) continue;
-        if (roseta_hash_table_contains(keep, entry->d_name)) continue;
+        if (rosetta_hash_table_contains(keep, entry->d_name)) continue;
         char path[PATH_MAX];
         int written = snprintf(path, sizeof(path), "%s/%s/%s", root, relative, entry->d_name);
         if (written < 0 || (size_t)written >= sizeof(path) || unlink(path) != 0) { result = -1; break; }
@@ -162,29 +162,29 @@ static int sweep_directory(const char *root, const char *relative, RosetaHashTab
     return result;
 }
 
-int roseta_gc(const char *root)
+int rosetta_gc(const char *root)
 {
     if (root == NULL) return -1;
-    RosetaLock lock;
-    if (roseta_lock_acquire(root, &lock) != 0) return -1;
+    RosettaLock lock;
+    if (rosetta_lock_acquire(root, &lock) != 0) return -1;
 
-    RosetaHashTable objects;
-    roseta_hash_table_init(&objects);
-    RosetaHashTable commits;
-    roseta_hash_table_init(&commits);
+    RosettaHashTable objects;
+    rosetta_hash_table_init(&objects);
+    RosettaHashTable commits;
+    rosetta_hash_table_init(&commits);
     IdQueue queue = {0};
     int result = 0;
 
     char path[PATH_MAX];
     /* Roots: branch heads (including the current one), HEAD and undo snapshots. */
-    if (path_join(root, ".roseta/refs", path, sizeof(path)) == 0) {
+    if (path_join(root, ".rosetta/refs", path, sizeof(path)) == 0) {
         DIR *refs = opendir(path);
         if (refs != NULL) {
             struct dirent *entry;
             while ((entry = readdir(refs)) != NULL) {
                 if (entry->d_name[0] == '.') continue;
                 char branch[PATH_MAX];
-                int written = snprintf(branch, sizeof(branch), "%s/.roseta/refs/%s", root, entry->d_name);
+                int written = snprintf(branch, sizeof(branch), "%s/.rosetta/refs/%s", root, entry->d_name);
                 if (written < 0 || (size_t)written >= sizeof(branch)) continue;
                 struct stat status;
                 if (stat(branch, &status) != 0 || !S_ISREG(status.st_mode)) continue;
@@ -193,7 +193,7 @@ int roseta_gc(const char *root)
             (void)closedir(refs);
         }
     }
-    if (result == 0 && path_join(root, ".roseta/undo", path, sizeof(path)) == 0) {
+    if (result == 0 && path_join(root, ".rosetta/undo", path, sizeof(path)) == 0) {
         DIR *undo = opendir(path);
         if (undo != NULL) {
             struct dirent *entry;
@@ -201,7 +201,7 @@ int roseta_gc(const char *root)
                 size_t length = strlen(entry->d_name);
                 if (length < 6 || strcmp(entry->d_name + length - 5, ".head") != 0) continue;
                 char head[PATH_MAX];
-                int written = snprintf(head, sizeof(head), "%s/.roseta/undo/%s", root, entry->d_name);
+                int written = snprintf(head, sizeof(head), "%s/.rosetta/undo/%s", root, entry->d_name);
                 if (written < 0 || (size_t)written >= sizeof(head)) continue;
                 if (mark_head_file(head, &queue) != 0) { result = -1; break; }
             }
@@ -214,12 +214,12 @@ int roseta_gc(const char *root)
         char *journal = NULL;
         size_t length = 0;
         int found = 0, read_failed = 0;
-        if (path_join(root, ".roseta/journal.log", path, sizeof(path)) == 0) {
+        if (path_join(root, ".rosetta/journal.log", path, sizeof(path)) == 0) {
             if (read_text_file(path, &journal, &length) == 0) found = 1;
             else if (errno != ENOENT) read_failed = 1;
         }
         if (!found && !read_failed &&
-            path_join(root, ".roseta/commit.txn", path, sizeof(path)) == 0) {
+            path_join(root, ".rosetta/commit.txn", path, sizeof(path)) == 0) {
             if (read_text_file(path, &journal, &length) == 0) found = 1;
             else if (errno != ENOENT) read_failed = 1;
         }
@@ -247,23 +247,23 @@ int roseta_gc(const char *root)
     /* Walk commit ancestry, marking referenced objects. */
     char id[65];
     while (result == 0 && queue_pop(&queue, id)) {
-        if (roseta_hash_table_contains(&commits, id)) continue;
-        if (roseta_hash_table_insert(&commits, id) != 0) { result = -1; break; }
-        RosetaCommit commit;
-        if (roseta_load_commit(root, id, &commit) != 0) continue;
+        if (rosetta_hash_table_contains(&commits, id)) continue;
+        if (rosetta_hash_table_insert(&commits, id) != 0) { result = -1; break; }
+        RosettaCommit commit;
+        if (rosetta_load_commit(root, id, &commit) != 0) continue;
         for (size_t i = 0; i < commit.entries.count; ++i) {
             if (commit.entries.items[i].deleted) continue;
             if (mark_hash(&objects, commit.entries.items[i].hash) != 0) { result = -1; break; }
         }
         if (commit.parent[0] != '\0' && queue_push(&queue, commit.parent) != 0) result = -1;
         if (commit.merge_parent[0] != '\0' && queue_push(&queue, commit.merge_parent) != 0) result = -1;
-        roseta_commit_free(&commit);
+        rosetta_commit_free(&commit);
     }
 
     /* The staging area and undo snapshots reference objects that are not yet saved. */
-    if (result == 0 && path_join(root, ".roseta/index", path, sizeof(path)) == 0)
+    if (result == 0 && path_join(root, ".rosetta/index", path, sizeof(path)) == 0)
         if (mark_index_file(path, &objects) != 0) result = -1;
-    if (result == 0 && path_join(root, ".roseta/undo", path, sizeof(path)) == 0) {
+    if (result == 0 && path_join(root, ".rosetta/undo", path, sizeof(path)) == 0) {
         DIR *undo = opendir(path);
         if (undo != NULL) {
             struct dirent *entry;
@@ -271,7 +271,7 @@ int roseta_gc(const char *root)
                 size_t length = strlen(entry->d_name);
                 if (length < 7 || strcmp(entry->d_name + length - 6, ".index") != 0) continue;
                 char index_path[PATH_MAX];
-                int written = snprintf(index_path, sizeof(index_path), "%s/.roseta/undo/%s", root, entry->d_name);
+                int written = snprintf(index_path, sizeof(index_path), "%s/.rosetta/undo/%s", root, entry->d_name);
                 if (written < 0 || (size_t)written >= sizeof(index_path)) continue;
                 if (mark_index_file(index_path, &objects) != 0) { result = -1; break; }
             }
@@ -281,14 +281,14 @@ int roseta_gc(const char *root)
 
     size_t removed_objects = 0, removed_commits = 0;
     if (result == 0)
-        result = sweep_directory(root, ".roseta/objects", &objects, &removed_objects);
+        result = sweep_directory(root, ".rosetta/objects", &objects, &removed_objects);
     if (result == 0)
-        result = sweep_directory(root, ".roseta/commits", &commits, &removed_commits);
+        result = sweep_directory(root, ".rosetta/commits", &commits, &removed_commits);
 
-    roseta_hash_table_free(&objects);
-    roseta_hash_table_free(&commits);
+    rosetta_hash_table_free(&objects);
+    rosetta_hash_table_free(&commits);
     free(queue.items);
-    roseta_lock_release(&lock);
+    rosetta_lock_release(&lock);
     if (result != 0) return -1;
     if (removed_objects == 0 && removed_commits == 0) {
         puts("Nothing to clean up. Every saved file is still in use.");

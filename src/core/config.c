@@ -17,7 +17,7 @@
 
 static int config_path(const char *root, char *path, size_t capacity)
 {
-    int written = snprintf(path, capacity, "%s/.roseta/config", root);
+    int written = snprintf(path, capacity, "%s/.rosetta/config", root);
     return written >= 0 && (size_t)written < capacity ? 0 : -1;
 }
 
@@ -115,7 +115,7 @@ static int append_hex(char **buffer, size_t *length, size_t *capacity, const cha
     return 0;
 }
 
-int roseta_config_get(const char *root, const char *key, char *value, size_t capacity)
+int rosetta_config_get(const char *root, const char *key, char *value, size_t capacity)
 {
     if (root == NULL || key == NULL || value == NULL || capacity == 0) return -1;
     char path[PATH_MAX];
@@ -147,7 +147,7 @@ int roseta_config_get(const char *root, const char *key, char *value, size_t cap
     return found;
 }
 
-int roseta_config_set(const char *root, const char *key, const char *value)
+int rosetta_config_set(const char *root, const char *key, const char *value)
 {
     if (root == NULL || key == NULL || value == NULL) return -1;
     char path[PATH_MAX];
@@ -207,10 +207,10 @@ int roseta_config_set(const char *root, const char *key, const char *value)
     return result;
 }
 
-int roseta_config_get_id(const char *root, const char *key, unsigned long *value)
+int rosetta_config_get_id(const char *root, const char *key, unsigned long *value)
 {
     char text[64];
-    if (roseta_config_get(root, key, text, sizeof(text)) != 0) return -1;
+    if (rosetta_config_get(root, key, text, sizeof(text)) != 0) return -1;
     char *end;
     errno = 0;
     unsigned long parsed = strtoul(text, &end, 10);
@@ -219,16 +219,16 @@ int roseta_config_get_id(const char *root, const char *key, unsigned long *value
     return 0;
 }
 
-int roseta_config_set_id(const char *root, const char *key, unsigned long value)
+int rosetta_config_set_id(const char *root, const char *key, unsigned long value)
 {
     char text[32];
     snprintf(text, sizeof(text), "%lu", value);
-    return roseta_config_set(root, key, text);
+    return rosetta_config_set(root, key, text);
 }
 
-int roseta_config_author(const char *root, char *name, size_t capacity)
+int rosetta_config_author(const char *root, char *name, size_t capacity)
 {
-    if (roseta_config_get(root, "author", name, capacity) == 0) return 0;
+    if (rosetta_config_get(root, "author", name, capacity) == 0) return 0;
     const char *user = getenv("USER");
     if (user == NULL || user[0] == '\0') {
         struct passwd *entry = getpwuid(getuid());
@@ -238,15 +238,15 @@ int roseta_config_author(const char *root, char *name, size_t capacity)
     return 0;
 }
 
-int roseta_config_owner(const char *root, uid_t *owner)
+int rosetta_config_owner(const char *root, uid_t *owner)
 {
     unsigned long value;
-    if (roseta_config_get_id(root, "owner", &value) != 0) return -1;
+    if (rosetta_config_get_id(root, "owner", &value) != 0) return -1;
     *owner = (uid_t)value;
     return 0;
 }
 
-int roseta_config_set_owner(const char *root, uid_t owner)
+int rosetta_config_set_owner(const char *root, uid_t owner)
 {
-    return roseta_config_set_id(root, "owner", (unsigned long)owner);
+    return rosetta_config_set_id(root, "owner", (unsigned long)owner);
 }

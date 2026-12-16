@@ -83,7 +83,7 @@ static int load_refs(const char *root, BranchRef **refs, size_t *count, char cur
     *count = 0;
     current[0] = '\0';
     char path[PATH_MAX];
-    if (metadata_path(root, ".roseta/refs/current", path, sizeof(path)) == 0) {
+    if (metadata_path(root, ".rosetta/refs/current", path, sizeof(path)) == 0) {
         char *data;
         size_t length;
         if (read_text(path, &data, &length) == 0) {
@@ -92,7 +92,7 @@ static int load_refs(const char *root, BranchRef **refs, size_t *count, char cur
             free(data);
         }
     }
-    if (metadata_path(root, ".roseta/refs/heads", path, sizeof(path)) != 0) return 0;
+    if (metadata_path(root, ".rosetta/refs/heads", path, sizeof(path)) != 0) return 0;
     DIR *dir = opendir(path);
     if (dir == NULL) return errno == ENOENT ? 0 : -1;
     BranchRef *list = NULL;
@@ -183,12 +183,12 @@ static void print_labels(const char *head, const BranchRef *refs, size_t count, 
     if (used > 0) printf("(%s) ", labels);
 }
 
-int roseta_log_graph(const char *root, size_t limit)
+int rosetta_log_graph(const char *root, size_t limit)
 {
     char head[65] = "";
     char head_path[PATH_MAX];
-    (void)roseta_theme_init(root);
-    if (metadata_path(root, ".roseta/refs/HEAD", head_path, sizeof(head_path)) == 0) {
+    (void)rosetta_theme_init(root);
+    if (metadata_path(root, ".rosetta/refs/HEAD", head_path, sizeof(head_path)) == 0) {
         char *data;
         size_t length;
         if (read_text(head_path, &data, &length) == 0) {
@@ -213,8 +213,8 @@ int roseta_log_graph(const char *root, size_t limit)
     memset(lanes, 0, sizeof(lanes));
     memcpy(lanes[0], head, 65);
     size_t printed = 0;
-    const char *header = roseta_theme_label(ROSETA_LABEL_HEADER);
-    const char *reset = roseta_theme_reset();
+    const char *header = rosetta_theme_label(ROSETTA_LABEL_HEADER);
+    const char *reset = rosetta_theme_reset();
 
     while (printed < (limit == 0 ? (size_t)-1 : limit)) {
         int column = -1;
@@ -225,8 +225,8 @@ int roseta_log_graph(const char *root, size_t limit)
         char id[65];
         memcpy(id, lanes[column], 65);
 
-        RosetaCommit commit;
-        if (roseta_load_commit(root, id, &commit) != 0) {
+        RosettaCommit commit;
+        if (rosetta_load_commit(root, id, &commit) != 0) {
             printf("%*s%s... could not read %.12s%s\n", column * 2, "", header, id, reset);
             memset(lanes[column], 0, 65);
             continue;
@@ -251,7 +251,7 @@ int roseta_log_graph(const char *root, size_t limit)
         memcpy(parent, commit.parent, 65);
         char merge_parent[65];
         memcpy(merge_parent, commit.merge_parent, 65);
-        roseta_commit_free(&commit);
+        rosetta_commit_free(&commit);
 
         memset(lanes[column], 0, 65);
         const char *parents[2] = {parent, merge_parent};

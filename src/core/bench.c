@@ -88,12 +88,12 @@ static int run_trial(const char *base, unsigned long long size, double *seconds)
     int quiet = open("/dev/null", O_WRONLY);
     if (saved < 0) return -1;
     if (quiet >= 0) (void)dup2(quiet, STDOUT_FILENO);
-    int result = roseta_init(directory);
+    int result = rosetta_init(directory);
     if (result == 0) result = fill_file(path, size);
     double start = now_seconds();
-    if (result == 0) result = roseta_add(directory, "bench.bin");
+    if (result == 0) result = rosetta_add(directory, "bench.bin");
     char id[65];
-    if (result == 0) result = roseta_commit(directory, "benchmark snapshot", id);
+    if (result == 0) result = rosetta_commit(directory, "benchmark snapshot", id);
     double finish = now_seconds();
     fflush(stdout);
     (void)dup2(saved, STDOUT_FILENO);
@@ -103,10 +103,10 @@ static int run_trial(const char *base, unsigned long long size, double *seconds)
     return result;
 }
 
-int roseta_bench(void)
+int rosetta_bench(void)
 {
     static const unsigned long long sizes[] = {1024ULL, 10ULL * 1024ULL, 100ULL * 1024ULL, 1024ULL * 1024ULL};
-    char temporary[] = "/tmp/roseta-bench.XXXXXX";
+    char temporary[] = "/tmp/rosetta-bench.XXXXXX";
     char *base = mkdtemp(temporary);
     if (base == NULL) {
         fprintf(stderr, "Could not create a temporary repository for the benchmark.\n");

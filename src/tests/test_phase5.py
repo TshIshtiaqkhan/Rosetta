@@ -5,12 +5,12 @@ import subprocess
 import tempfile
 import time
 
-ROSETA = pathlib.Path(__file__).resolve().parents[2] / "roseta"
+ROSETTA = pathlib.Path(__file__).resolve().parents[2] / "rosetta"
 
 
 def run(cwd, *args, expected=0, env=None):
     result = subprocess.run(
-        [str(ROSETA), *args], cwd=cwd, text=True, capture_output=True, env=env
+        [str(ROSETTA), *args], cwd=cwd, text=True, capture_output=True, env=env
     )
     if result.returncode != expected:
         raise AssertionError(
@@ -50,11 +50,11 @@ def setup_repo(base, name, author="Ada"):
 
 
 def object_files(root):
-    return sorted((root / ".roseta" / "objects").iterdir())
+    return sorted((root / ".rosetta" / "objects").iterdir())
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="roseta-phase5-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="rosetta-phase5-") as temporary:
         base = pathlib.Path(temporary)
         root = setup_repo(base, "project")
 
@@ -71,12 +71,12 @@ def main():
         assert "Theme set to 'ocean'" in run(root, "theme", "ocean").stdout
 
         # Colour is on for a terminal, and NO_COLOR switches it off.
-        pty_env = {"PATH": "/usr/bin:/bin", "TERM": "xterm-256color", "ROSETA_NO_PAGER": "1"}
-        colored = scripted(root, f"{ROSETA} tree", [], env=pty_env) or ""
+        pty_env = {"PATH": "/usr/bin:/bin", "TERM": "xterm-256color", "ROSETTA_NO_PAGER": "1"}
+        colored = scripted(root, f"{ROSETTA} tree", [], env=pty_env) or ""
         assert "\x1b[38;2;" in colored, colored
         plain_env = dict(pty_env)
         plain_env["NO_COLOR"] = "1"
-        plain = scripted(root, f"{ROSETA} tree", [], env=plain_env) or ""
+        plain = scripted(root, f"{ROSETTA} tree", [], env=plain_env) or ""
         assert "\x1b[38;2;" not in plain, plain
 
         # --- doctor -------------------------------------------------------
@@ -93,7 +93,7 @@ def main():
         assert "Found 1 problem" in ill.stdout or "Found 2 problems" in ill.stdout
 
         # A stale auto-save pid file is reported, not acted on.
-        (broken / ".roseta" / "autosave.pid").write_text("999999\n", encoding="utf-8")
+        (broken / ".rosetta" / "autosave.pid").write_text("999999\n", encoding="utf-8")
         stale = run(broken, "doctor", expected=1)
         assert "stale auto-save process file" in stale.stdout
 
@@ -124,7 +124,7 @@ def main():
 
         # --- tree --watch -------------------------------------------------
         watch = subprocess.run(
-            ["timeout", "1", str(ROSETA), "tree", "--watch", "--interval", "100"],
+            ["timeout", "1", str(ROSETTA), "tree", "--watch", "--interval", "100"],
             cwd=root,
             text=True,
             capture_output=True,
@@ -153,9 +153,9 @@ def main():
             run(root, "autosave", "off", expected=0)
 
         # --- TUI ----------------------------------------------------------
-        tui = scripted(root, f"{ROSETA} tui", ["q"], env=pty_env) or ""
+        tui = scripted(root, f"{ROSETTA} tui", ["q"], env=pty_env) or ""
         clean = strip_ansi(tui)
-        assert "Roseta" in clean
+        assert "Rosetta" in clean
         for panel in ["Files", "Status", "History"]:
             assert panel in clean, panel
         assert "q quit" in clean
@@ -163,7 +163,7 @@ def main():
         # --- mini shell built-ins ----------------------------------------
         shell = scripted(
             root,
-            f"{ROSETA} shell",
+            f"{ROSETTA} shell",
             ["pwd", "ls", "cd ..", "pwd", "exit"],
             env=pty_env,
         ) or ""
@@ -175,8 +175,8 @@ def main():
         # --- help lists the new commands ---------------------------------
         help_output = run(root, "help").stdout
         for command in ["theme", "doctor", "bench", "autosave", "tui", "shell"]:
-            assert f"roseta {command}" in help_output, command
-        assert "roseta tree" in help_output
+            assert f"rosetta {command}" in help_output, command
+        assert "rosetta tree" in help_output
 
     print("phase 5 tests passed")
 

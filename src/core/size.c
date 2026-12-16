@@ -53,35 +53,35 @@ static unsigned long long object_size(const char *root, const char *hash)
     char path[PATH_MAX];
     char relative[96];
     struct stat status;
-    int written = snprintf(relative, sizeof(relative), ".roseta/objects/%s", hash);
+    int written = snprintf(relative, sizeof(relative), ".rosetta/objects/%s", hash);
     if (written < 0 || (size_t)written >= sizeof(relative) || path_join(root, relative, path, sizeof(path)) != 0) return 0;
     if (stat(path, &status) != 0 || status.st_size < 0) return 0;
     return (unsigned long long)status.st_size;
 }
 
-int roseta_size(const char *root, int sort)
+int rosetta_size(const char *root, int sort)
 {
     char directory[PATH_MAX];
-    if (path_join(root, ".roseta/commits", directory, sizeof(directory)) != 0) return -1;
+    if (path_join(root, ".rosetta/commits", directory, sizeof(directory)) != 0) return -1;
     DIR *dir = opendir(directory);
     if (dir == NULL) return errno == ENOENT ? 0 : -1;
-    RosetaHashTable seen;
-    roseta_hash_table_init(&seen);
+    RosettaHashTable seen;
+    rosetta_hash_table_init(&seen);
     size_t capacity = 16, count = 0;
     SnapshotSize *snapshots = malloc(capacity * sizeof(*snapshots));
-    if (snapshots == NULL) { roseta_hash_table_free(&seen); (void)closedir(dir); return -1; }
+    if (snapshots == NULL) { rosetta_hash_table_free(&seen); (void)closedir(dir); return -1; }
     unsigned long long total = 0;
 
     struct dirent *entry;
     while ((entry = readdir(dir)) != NULL) {
         if (!valid_id(entry->d_name)) continue;
-        RosetaCommit commit;
-        if (roseta_load_commit(root, entry->d_name, &commit) != 0) continue;
+        RosettaCommit commit;
+        if (rosetta_load_commit(root, entry->d_name, &commit) != 0) continue;
         unsigned long long bytes = 0;
         for (size_t i = 0; i < commit.entries.count; ++i) {
             const char *hash = commit.entries.items[i].hash;
-            if (roseta_hash_table_contains(&seen, hash)) continue;
-            if (roseta_hash_table_insert(&seen, hash) != 0) continue;
+            if (rosetta_hash_table_contains(&seen, hash)) continue;
+            if (rosetta_hash_table_insert(&seen, hash) != 0) continue;
             unsigned long long size = object_size(root, hash);
             bytes += size;
             total += size;
@@ -89,7 +89,7 @@ int roseta_size(const char *root, int sort)
         char path[PATH_MAX];
         char relative[96];
         struct stat status;
-        int written = snprintf(relative, sizeof(relative), ".roseta/commits/%s", entry->d_name);
+        int written = snprintf(relative, sizeof(relative), ".rosetta/commits/%s", entry->d_name);
         if (written >= 0 && (size_t)written < sizeof(relative) &&
             path_join(root, relative, path, sizeof(path)) == 0 && stat(path, &status) == 0 && status.st_size > 0)
             bytes += (unsigned long long)status.st_size;
@@ -97,16 +97,16 @@ int roseta_size(const char *root, int sort)
         if (count == capacity) {
             capacity *= 2;
             SnapshotSize *grown = realloc(snapshots, capacity * sizeof(*snapshots));
-            if (grown == NULL) { roseta_commit_free(&commit); break; }
+            if (grown == NULL) { rosetta_commit_free(&commit); break; }
             snapshots = grown;
         }
         memcpy(snapshots[count].id, entry->d_name, 65);
         snapshots[count].bytes = bytes;
         count++;
-        roseta_commit_free(&commit);
+        rosetta_commit_free(&commit);
     }
     (void)closedir(dir);
-    roseta_hash_table_free(&seen);
+    rosetta_hash_table_free(&seen);
 
     if (count == 0) {
         free(snapshots);

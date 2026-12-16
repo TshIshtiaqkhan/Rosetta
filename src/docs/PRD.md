@@ -1,10 +1,10 @@
-# 📜 **Roseta**: Product Requirements Document
+# 📜 **Rosetta**: Product Requirements Document
 
 > **A small, production-grade version control system that teaches operating systems and data structures by doing.**
 
 |  |  |
 | --- | --- |
-| **Product** | **Roseta** (mini VCS, Git-inspired) |
+| **Product** | **Rosetta** (mini VCS, Git-inspired) |
 | **Type** | OS lab project (C, CLI-first, optional GUI) |
 | **Version** | 1.3 (draft) |
 | **Owner** | *Your name* |
@@ -20,7 +20,7 @@ Git is powerful but hard for beginners. Its commands are hard to remember, its e
 
 ### Solution
 
-Roseta is a small version control tool that:
+Rosetta is a small version control tool that:
 
 - Tracks, stages, and commits files with simple commands.
 - Accepts plain-English and misspelled commands, such as "show me files greater than 10 MB".
@@ -48,7 +48,7 @@ Roseta is a small version control tool that:
 
 ## 2. 👥 Users
 
-| User | Needs | How Roseta helps |
+| User | Needs | How Rosetta helps |
 | --- | --- | --- |
 | **Student (technical)** | Understand OS internals, pass the lab | Clear OS mapping, readable C code |
 | **Beginner (non-technical)** | Save versions of work without fear | Plain-English commands, guided mode, help |
@@ -85,7 +85,7 @@ Foundation   Usability    Reliability  Advanced    Interface
 
 | ID | Feature | Acceptance criteria |
 | --- | --- | --- |
-| F1.1 | `init` / `create project` | Creates the project directory and a `.roseta/` folder |
+| F1.1 | `init` / `create project` | Creates the project directory and a `.rosetta/` folder |
 | F1.2 | `add <file>` | Copies file content into a staging area |
 | F1.3 | `commit -m "msg"` | Saves a snapshot with a hash ID, author, message, and timestamp |
 | F1.4 | `log` | Lists commits newest-first with ID, date, author, and message |
@@ -114,7 +114,7 @@ Foundation   Usability    Reliability  Advanced    Interface
 
 ## 5. 🗣️ Phase 2: Usability (Friendly Interface)
 
-**Goal:** Make Roseta easy for non-technical users.
+**Goal:** Make Rosetta easy for non-technical users.
 
 ### Features
 
@@ -127,7 +127,7 @@ Foundation   Usability    Reliability  Advanced    Interface
 | F2.5 | `tree` flags | `--depth N`, `--size`, `--status`, `--json` all work |
 | F2.6 | Readline support | Arrow-key history and tab completion |
 | F2.7 | Plain-English explanations | Every command prints what it did, in simple words |
-| F2.8 | Guided mode | For unknown input, Roseta asks a yes/no question to work out what the user meant |
+| F2.8 | Guided mode | For unknown input, Rosetta asks a yes/no question to work out what the user meant |
 | F2.9 | Synonym table | Phrases like "save my work" map to commands through a hash map |
 | F2.10 | Plain-English file queries | Questions like "show me files greater than 10 MB" map to `find` with the right filters (see Appendix A) |
 | F2.11 | `find` command | Filters by `--larger-than`, `--smaller-than`, `--modified-within`, and `--status`, and prints matches with size and status |
@@ -192,7 +192,7 @@ Foundation   Usability    Reliability  Advanced    Interface
 
 ## 7. 🧠 Phase 4: Advanced Version Control
 
-**Goal:** Add the features that make Roseta a real VCS, plus the memory, file system, and security topics.
+**Goal:** Add the features that make Rosetta a real VCS, plus the memory, file system, and security topics.
 
 ### Features
 
@@ -206,7 +206,7 @@ Foundation   Usability    Reliability  Advanced    Interface
 | F4.6 | `mmap()` reads | Large files are read through memory mapping |
 | F4.7 | Users and authors | `login`, `whoami`, and an author recorded on each commit |
 | F4.8 | Read-only commits | Committed snapshots are set read-only with `chmod` |
-| F4.9 | Custom memory allocator | A `malloc`-style allocator using first-fit or best-fit free lists, used for Roseta's internal buffers |
+| F4.9 | Custom memory allocator | A `malloc`-style allocator using first-fit or best-fit free lists, used for Rosetta's internal buffers |
 | F4.10 | `status` memory report | Shows memory in use, allocated blocks, free blocks, and fragmentation |
 | F4.11 | `size` snapshot report | Shows disk space used by each commit, like `du`, with deduplicated totals |
 | F4.12 | Ownership check | Only the file's owner (or an authorized user) can commit changes to it |
@@ -239,7 +239,7 @@ Foundation   Usability    Reliability  Advanced    Interface
 
 ## 8. 🎨 Phase 5: Interface and Polish
 
-**Goal:** Make Roseta impressive to look at, easy to demo, and automatic where it helps.
+**Goal:** Make Rosetta impressive to look at, easy to demo, and automatic where it helps.
 
 ### Features
 
@@ -251,10 +251,10 @@ Foundation   Usability    Reliability  Advanced    Interface
 | F5.4 | `bench` | Times commits at several file sizes and prints a table |
 | F5.5 | ASCII commit graph | `log --graph` shows branches clearly |
 | F5.6 | Paged output | Long output goes through `less` |
-| F5.7 | GUI (optional) | A TypeScript GUI that calls the same core engine through `roseta --json` |
+| F5.7 | GUI (optional) | A TypeScript GUI that calls the same core engine through `rosetta --json` |
 | F5.8 | Auto-save watcher | A background process saves a snapshot when files change, with a setting to turn it on or off |
 | F5.9 | Color themes | At least 5 built-in themes (`ocean`, `forest`, `sunset`, `mono`, `high-contrast`), switchable with `theme <name>` |
-| F5.10 | Theme persistence | The chosen theme is saved in `.roseta/config` and restored on next start |
+| F5.10 | Theme persistence | The chosen theme is saved in `.rosetta/config` and restored on next start |
 | F5.11 | Theme preview | `theme preview` prints a sample of each status label (`[committed]`, `[modified]`, `[staged]`, `[untracked]`) in the current theme |
 | F5.12 | Accessibility | `NO_COLOR` is respected, and the `high-contrast` theme passes WCAG AA contrast (ratio ≥ 4.5:1) |
 | F5.13 | Scheduled snapshots | Snapshots run on a timer (for example, every 10 minutes) through the job queue, and the interval is set with `autosave --every` |
@@ -315,8 +315,8 @@ typedef struct {
 - The auto-save watcher can be stopped cleanly with a signal and leaves no stale locks.
 - Scheduled snapshots appear in `jobs` at the set interval and run in FIFO order.
 - All five themes switch correctly, and the choice survives a restart.
-- `NO_COLOR=1 roseta tree` prints no escape codes.
-- Piping `roseta tree | cat` prints no escape codes.
+- `NO_COLOR=1 rosetta tree` prints no escape codes.
+- Piping `rosetta tree | cat` prints no escape codes.
 - The contrast unit test passes for `high-contrast`.
 
 ---
@@ -345,18 +345,18 @@ typedef struct {
 │  GUI (TypeScript, optional client)           │
 │  Tree view │ Status │ History │ Diff         │
 └──────────────────────┬───────────────────────┘
-                       │  roseta --json (IPC)
+                       │  rosetta --json (IPC)
                        ▼
                  Core Engine (C)
 ```
 
-The CLI and TUI call the core engine directly. The GUI is a separate client that runs `roseta --json` commands and reads the JSON output. It never touches `.roseta/` directly, so every interface behaves the same way.
+The CLI and TUI call the core engine directly. The GUI is a separate client that runs `rosetta --json` commands and reads the JSON output. It never touches `.rosetta/` directly, so every interface behaves the same way.
 
 ### Repository Layout (on disk)
 
 ```
 my-project/
-├── .roseta/
+├── .rosetta/
 │   ├── objects/      # content-addressed snapshots (SHA-256 names)
 │   ├── refs/         # branch heads
 │   ├── index         # staging area
@@ -431,7 +431,7 @@ my-project/
  7. Open two terminals and commit at the same time to show the lock. Run `jobs` to show the FIFO queue.
  8. Kill the program mid-commit, restart, and run `doctor`.
  9. Show `bench` results and explain the complexity.
-10. Run `theme preview`, switch to `sunset` for the demo, then run `NO_COLOR=1 roseta tree` to show the accessibility mode.
+10. Run `theme preview`, switch to `sunset` for the demo, then run `NO_COLOR=1 rosetta tree` to show the accessibility mode.
 
 Each step names its OS topic, so the demo doubles as your explanation.
 
@@ -444,7 +444,7 @@ Each step names its OS topic, so the demo doubles as your explanation.
 | 1.0 | Initial PRD with five phases |
 | 1.1 | Added F2.8–F2.9, F4.9–F4.12, F5.8; SHA-1 replaced by SHA-256; added repository layout and non-functional requirements |
 | 1.2 | Added color themes (F5.9–F5.12), theme design section, NFR13–NFR14, and demo step; added plain-English file queries (F2.10), `find` command (F2.11), and Appendix A examples |
-| 1.3 | FIFO chosen as the scheduling policy; `jobs` command added to F3.4; scheduled snapshots added as F5.13; GUI changed to a TypeScript client over `roseta --json`; NFR2 updated for optional Node.js; architecture and repo layout updated; scheduling risk and demo step added |
+| 1.3 | FIFO chosen as the scheduling policy; `jobs` command added to F3.4; scheduled snapshots added as F5.13; GUI changed to a TypeScript client over `rosetta --json`; NFR2 updated for optional Node.js; architecture and repo layout updated; scheduling risk and demo step added |
 
 ---
 
@@ -454,59 +454,59 @@ Each phrase is mapped by ordered rules in the parser. More specific rules come b
 
 ### Files and sizes
 
-| You type | Roseta runs | What you see |
+| You type | Rosetta runs | What you see |
 | --- | --- | --- |
-| "Show me files greater than 10 MB" | `roseta find --larger-than 10MB` | Matching files with sizes |
-| "Show files smaller than 1 KB" | `roseta find --smaller-than 1KB` | Matching files with sizes |
-| "Which files are bigger than 500 KB?" | `roseta find --larger-than 500KB` | Matching files with sizes |
-| "How much space is my project using?" | `roseta size` | Total size, with deduplicated total |
-| "Show my biggest folders" | `roseta size --sort` | Folders ranked by size |
-| "Show me files I changed today" | `roseta find --modified-within 1d` | Files modified in the last 24 hours |
-| "Show files I changed this week" | `roseta find --modified-within 7d` | Files modified in the last 7 days |
-| "Show new files I haven't saved yet" | `roseta find --status untracked` | Untracked files |
+| "Show me files greater than 10 MB" | `rosetta find --larger-than 10MB` | Matching files with sizes |
+| "Show files smaller than 1 KB" | `rosetta find --smaller-than 1KB` | Matching files with sizes |
+| "Which files are bigger than 500 KB?" | `rosetta find --larger-than 500KB` | Matching files with sizes |
+| "How much space is my project using?" | `rosetta size` | Total size, with deduplicated total |
+| "Show my biggest folders" | `rosetta size --sort` | Folders ranked by size |
+| "Show me files I changed today" | `rosetta find --modified-within 1d` | Files modified in the last 24 hours |
+| "Show files I changed this week" | `rosetta find --modified-within 7d` | Files modified in the last 7 days |
+| "Show new files I haven't saved yet" | `rosetta find --status untracked` | Untracked files |
 
 ### Saving and history
 
-| You type | Roseta runs | What you see |
+| You type | Rosetta runs | What you see |
 | --- | --- | --- |
-| "Make a new project called shop" | `roseta init shop` | Project folder `shop/` created |
-| "Save my work" | `roseta commit` (asks for a message) | Snapshot saved with ID |
-| "Save my work with the note fixed login" | `roseta commit -m "fixed login"` | Snapshot saved with your note |
-| "Show my history" | `roseta log` | Commits, newest first |
-| "Who saved this last?" | `roseta log --limit 1` | Last commit and its author |
-| "What changed since my last save?" | `roseta status` | Modified and staged files |
-| "What is waiting to run?" | `roseta jobs` | Queued jobs in FIFO order |
-| "Compare my file with the last save" | `roseta diff` | Added and removed lines |
-| "Undo my last save" | `roseta undo --dry-run`, then asks to confirm | Plain-English summary of what would be undone |
-| "Go back to yesterday's version" | `roseta log`, then guided choice | You pick a commit, then Roseta restores it |
+| "Make a new project called shop" | `rosetta init shop` | Project folder `shop/` created |
+| "Save my work" | `rosetta commit` (asks for a message) | Snapshot saved with ID |
+| "Save my work with the note fixed login" | `rosetta commit -m "fixed login"` | Snapshot saved with your note |
+| "Show my history" | `rosetta log` | Commits, newest first |
+| "Who saved this last?" | `rosetta log --limit 1` | Last commit and its author |
+| "What changed since my last save?" | `rosetta status` | Modified and staged files |
+| "What is waiting to run?" | `rosetta jobs` | Queued jobs in FIFO order |
+| "Compare my file with the last save" | `rosetta diff` | Added and removed lines |
+| "Undo my last save" | `rosetta undo --dry-run`, then asks to confirm | Plain-English summary of what would be undone |
+| "Go back to yesterday's version" | `rosetta log`, then guided choice | You pick a commit, then Rosetta restores it |
 
 ### Health and safety
 
-| You type | Roseta runs | What you see |
+| You type | Rosetta runs | What you see |
 | --- | --- | --- |
-| "Is my project healthy?" | `roseta doctor` | Integrity report |
-| "Check my project for problems" | `roseta doctor` | Integrity report |
-| "Save a backup every 10 minutes" | `roseta autosave on --every 10m` | Auto-save turned on, with a snapshot every 10 minutes |
-| "Turn off auto save" | `roseta autosave off` | Auto-save turned off |
-| "How much memory is Roseta using?" | `roseta status --memory` | Memory report |
+| "Is my project healthy?" | `rosetta doctor` | Integrity report |
+| "Check my project for problems" | `rosetta doctor` | Integrity report |
+| "Save a backup every 10 minutes" | `rosetta autosave on --every 10m` | Auto-save turned on, with a snapshot every 10 minutes |
+| "Turn off auto save" | `rosetta autosave off` | Auto-save turned off |
+| "How much memory is Rosetta using?" | `rosetta status --memory` | Memory report |
 
 ### Display and themes
 
-| You type | Roseta runs | What you see |
+| You type | Rosetta runs | What you see |
 | --- | --- | --- |
-| "Show me the project tree" | `roseta tree` | Tree with status labels |
-| "Show the tree two levels deep with sizes" | `roseta tree --depth 2 --size` | Limited tree with sizes |
+| "Show me the project tree" | `rosetta tree` | Tree with status labels |
+| "Show the tree two levels deep with sizes" | `rosetta tree --depth 2 --size` | Limited tree with sizes |
 | "Make the colors easier to read" | `theme high-contrast` | Colors switch to high contrast |
-| "Turn off colors" | `NO_COLOR=1 roseta tree` | Plain output, no color |
+| "Turn off colors" | `NO_COLOR=1 rosetta tree` | Plain output, no color |
 | "Show me the color themes" | `theme preview` | Sample of each status label |
 
 ### Typos and unclear requests
 
-| You type | Roseta does | Why |
+| You type | Rosetta does | Why |
 | --- | --- | --- |
-| "comit my stuff" | Runs `roseta commit` | Fuzzy match, distance 2 |
-| "shwo my hsitory" | Runs `roseta log` | Fuzzy match on both words |
+| "comit my stuff" | Runs `rosetta commit` | Fuzzy match, distance 2 |
+| "shwo my hsitory" | Runs `rosetta log` | Fuzzy match on both words |
 | "make it pretty" | Asks: "Do you want to change the color theme?" | Guided mode: yes or no question |
 | "delete everything" | Refuses and explains; asks you to confirm with a dry run first | Destructive request, safety first |
 
-Roseta never runs a command it has not matched with confidence. When it is unsure, it asks one plain question instead of guessing.
+Rosetta never runs a command it has not matched with confidence. When it is unsure, it asks one plain question instead of guessing.

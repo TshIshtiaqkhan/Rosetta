@@ -60,7 +60,7 @@ static int scan_tree(const char *root, const char *relative, unsigned long long 
     struct dirent *entry;
     while ((entry = readdir(dir)) != NULL) {
         if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
-        if (strcmp(entry->d_name, ".roseta") == 0) continue;
+        if (strcmp(entry->d_name, ".rosetta") == 0) continue;
         char **grown = realloc(names, (used + 1) * sizeof(*names));
         if (grown == NULL) {
             for (size_t i = 0; i < used; ++i) free(names[i]);
@@ -103,7 +103,7 @@ static int scan_tree(const char *root, const char *relative, unsigned long long 
     return 0;
 }
 
-int roseta_worktree_fingerprint(const char *root, unsigned long long *fingerprint)
+int rosetta_worktree_fingerprint(const char *root, unsigned long long *fingerprint)
 {
     if (root == NULL || fingerprint == NULL) return -1;
     unsigned long long hash = 1469598103934665603ULL;
@@ -112,7 +112,7 @@ int roseta_worktree_fingerprint(const char *root, unsigned long long *fingerprin
     return result;
 }
 
-int roseta_tree_watch(const char *root, const RosetaTreeOptions *options, unsigned int interval_ms)
+int rosetta_tree_watch(const char *root, const RosettaTreeOptions *options, unsigned int interval_ms)
 {
     if (root == NULL || options == NULL) return -1;
     if (interval_ms < 50) interval_ms = 50;
@@ -125,9 +125,9 @@ int roseta_tree_watch(const char *root, const RosetaTreeOptions *options, unsign
     watch_running = 1;
 
     unsigned long long previous = 0;
-    if (roseta_worktree_fingerprint(root, &previous) != 0) return 1;
+    if (rosetta_worktree_fingerprint(root, &previous) != 0) return 1;
     printf("Watching for changes. Press Ctrl-C to stop.\n\n");
-    int result = roseta_tree_with_options(root, options);
+    int result = rosetta_tree_with_options(root, options);
     fflush(stdout);
 
     struct timespec delay;
@@ -138,12 +138,12 @@ int roseta_tree_watch(const char *root, const RosetaTreeOptions *options, unsign
         while (nanosleep(&remaining, &remaining) != 0 && errno == EINTR && watch_running) { }
         if (!watch_running) break;
         unsigned long long current = 0;
-        if (roseta_worktree_fingerprint(root, &current) != 0) { result = 1; break; }
+        if (rosetta_worktree_fingerprint(root, &current) != 0) { result = 1; break; }
         if (current == previous) continue;
         previous = current;
         fflush(stdout);
         printf("\nChange detected. Refreshing...\n\n");
-        result = roseta_tree_with_options(root, options);
+        result = rosetta_tree_with_options(root, options);
         fflush(stdout);
         if (result != 0) break;
     }

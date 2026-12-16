@@ -37,14 +37,14 @@ static void initialize(void)
     first_block->next = NULL;
 }
 
-void roseta_allocator_reset(void)
+void rosetta_allocator_reset(void)
 {
     first_block = NULL;
     error_count = 0;
     initialize();
 }
 
-void *roseta_alloc(size_t size)
+void *rosetta_alloc(size_t size)
 {
     initialize();
     if (size == 0) size = 1;
@@ -68,7 +68,7 @@ void *roseta_alloc(size_t size)
     return NULL;
 }
 
-void roseta_free(void *pointer)
+void rosetta_free(void *pointer)
 {
     if (pointer == NULL) return;
     Block *block = (Block *)pointer - 1;
@@ -91,31 +91,31 @@ void roseta_free(void *pointer)
     }
 }
 
-void *roseta_calloc(size_t count, size_t size)
+void *rosetta_calloc(size_t count, size_t size)
 {
     if (size != 0 && count > SIZE_MAX / size) return NULL;
     size_t total = count * size;
-    void *memory = roseta_alloc(total);
+    void *memory = rosetta_alloc(total);
     if (memory != NULL) memset(memory, 0, total);
     return memory;
 }
 
-void *roseta_realloc(void *pointer, size_t size)
+void *rosetta_realloc(void *pointer, size_t size)
 {
-    if (pointer == NULL) return roseta_alloc(size);
-    if (size == 0) { roseta_free(pointer); return NULL; }
+    if (pointer == NULL) return rosetta_alloc(size);
+    if (size == 0) { rosetta_free(pointer); return NULL; }
     Block *block = (Block *)pointer - 1;
     if (block->magic != MAGIC || block->free) { error_count++; return NULL; }
     size_t needed = align_size(size);
     if (block->size >= needed) return pointer;
-    void *grown = roseta_alloc(size);
+    void *grown = rosetta_alloc(size);
     if (grown == NULL) return NULL;
     memcpy(grown, pointer, block->size);
-    roseta_free(pointer);
+    rosetta_free(pointer);
     return grown;
 }
 
-void roseta_allocator_stats(RosetaAllocatorStats *stats)
+void rosetta_allocator_stats(RosettaAllocatorStats *stats)
 {
     initialize();
     memset(stats, 0, sizeof(*stats));

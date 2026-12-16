@@ -18,12 +18,12 @@ static const char *pager_command(void)
     return "less -FRX";
 }
 
-int roseta_pager_begin(RosetaPager *pager)
+int rosetta_pager_begin(RosettaPager *pager)
 {
     if (pager == NULL) return -1;
     memset(pager, 0, sizeof(*pager));
     pager->saved_stdout = -1;
-    if (getenv("ROSETA_NO_PAGER") != NULL) return 1;
+    if (getenv("ROSETTA_NO_PAGER") != NULL) return 1;
     if (!isatty(STDOUT_FILENO)) return 1;
 
     const char *command = pager_command();
@@ -63,7 +63,7 @@ int roseta_pager_begin(RosetaPager *pager)
     return 0;
 }
 
-int roseta_pager_end(RosetaPager *pager)
+int rosetta_pager_end(RosettaPager *pager)
 {
     if (pager == NULL || !pager->active) return 0;
     fflush(stdout);

@@ -47,7 +47,7 @@ static int metadata_path(const char *root, const char *relative, char *path, siz
 static int write_pid(const char *root, pid_t pid)
 {
     char path[PATH_MAX], text[32];
-    if (metadata_path(root, ".roseta/autosave.pid", path, sizeof(path)) != 0) return -1;
+    if (metadata_path(root, ".rosetta/autosave.pid", path, sizeof(path)) != 0) return -1;
     int length = snprintf(text, sizeof(text), "%ld\n", (long)pid);
     if (length <= 0) return -1;
     char temporary[PATH_MAX];
@@ -67,7 +67,7 @@ static int write_pid(const char *root, pid_t pid)
 static pid_t read_pid(const char *root)
 {
     char path[PATH_MAX];
-    if (metadata_path(root, ".roseta/autosave.pid", path, sizeof(path)) != 0) return 0;
+    if (metadata_path(root, ".rosetta/autosave.pid", path, sizeof(path)) != 0) return 0;
     FILE *file = fopen(path, "rb");
     if (file == NULL) return 0;
     long value = 0;
@@ -87,14 +87,14 @@ static int remove_pid_if_ours(const char *root, pid_t pid)
 {
     if (read_pid(root) != pid) return 0;
     char path[PATH_MAX];
-    if (metadata_path(root, ".roseta/autosave.pid", path, sizeof(path)) != 0) return -1;
+    if (metadata_path(root, ".rosetta/autosave.pid", path, sizeof(path)) != 0) return -1;
     return unlink(path);
 }
 
 static void log_line(const char *root, const char *format, ...)
 {
     char path[PATH_MAX];
-    if (metadata_path(root, ".roseta/autosave.log", path, sizeof(path)) != 0) return;
+    if (metadata_path(root, ".rosetta/autosave.log", path, sizeof(path)) != 0) return;
     FILE *file = fopen(path, "ab");
     if (file == NULL) return;
     time_t now = time(NULL);
@@ -146,7 +146,7 @@ static int collect_files(const char *root, const char *relative, PathList *list)
     int result = 0;
     while ((entry = readdir(dir)) != NULL) {
         if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
-        if (strcmp(entry->d_name, ".roseta") == 0) continue;
+        if (strcmp(entry->d_name, ".rosetta") == 0) continue;
         char path[PATH_MAX], full[PATH_MAX];
         int written = relative[0] == '\0'
                           ? snprintf(path, sizeof(path), "%s", entry->d_name)
@@ -181,12 +181,12 @@ static int stage_worktree(const char *root)
     PathList files = {0};
     int result = collect_files(root, "", &files);
     if (result == 0 && files.count > 0)
-        result = roseta_add_many(root, (const char *const *)files.items, files.count);
+        result = rosetta_add_many(root, (const char *const *)files.items, files.count);
     list_free(&files);
     if (result != 0) return -1;
 
     char head_path[PATH_MAX];
-    if (metadata_path(root, ".roseta/refs/HEAD", head_path, sizeof(head_path)) != 0) return -1;
+    if (metadata_path(root, ".rosetta/refs/HEAD", head_path, sizeof(head_path)) != 0) return -1;
     FILE *file = fopen(head_path, "rb");
     if (file != NULL) {
         char line[80] = "";
@@ -195,18 +195,18 @@ static int stage_worktree(const char *root)
         size_t length = strlen(line);
         while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r')) line[--length] = '\0';
         if (length == 64) {
-            RosetaCommit commit;
-            if (roseta_load_commit(root, line, &commit) == 0) {
+            RosettaCommit commit;
+            if (rosetta_load_commit(root, line, &commit) == 0) {
                 for (size_t i = 0; i < commit.entries.count; ++i) {
                     if (commit.entries.items[i].deleted) continue;
                     if (path_is_missing(root, commit.entries.items[i].path))
-                        (void)roseta_remove(root, commit.entries.items[i].path);
+                        (void)rosetta_remove(root, commit.entries.items[i].path);
                 }
-                roseta_commit_free(&commit);
+                rosetta_commit_free(&commit);
             }
         }
     }
-    return roseta_has_staged(root);
+    return rosetta_has_staged(root);
 }
 
 static int take_snapshot(const char *root)
@@ -228,11 +228,11 @@ static int take_snapshot(const char *root)
         snprintf(message, sizeof(message), "autosave");
     }
     unsigned long id = 0;
-    if (roseta_jobs_enqueue(root, message, &id) != 0) {
+    if (rosetta_jobs_enqueue(root, message, &id) != 0) {
         log_line(root, "could not queue snapshot");
         return -1;
     }
-    int result = roseta_jobs_run(root);
+    int result = rosetta_jobs_run(root);
     if (result != 0) log_line(root, "snapshot job #%lu failed", id);
     else log_line(root, "queued snapshot job #%lu", id);
     return result;
@@ -241,14 +241,14 @@ static int take_snapshot(const char *root)
 static unsigned long configured_interval(const char *root)
 {
     unsigned long seconds = 0;
-    if (roseta_config_get_id(root, "autosave_interval", &seconds) != 0 || seconds == 0) seconds = 600;
+    if (rosetta_config_get_id(root, "autosave_interval", &seconds) != 0 || seconds == 0) seconds = 600;
     return seconds;
 }
 
 static int autosave_is_on(const char *root)
 {
     char state[16];
-    return roseta_config_get(root, "autosave", state, sizeof(state)) == 0 && strcmp(state, "on") == 0;
+    return rosetta_config_get(root, "autosave", state, sizeof(state)) == 0 && strcmp(state, "on") == 0;
 }
 
 static void sleep_interval(unsigned long seconds)
@@ -271,10 +271,10 @@ static void daemon_loop(const char *root)
     (void)sigaction(SIGINT, &action, NULL);
 
     unsigned long long last = 0;
-    if (roseta_worktree_fingerprint(root, &last) != 0) last = 0;
+    if (rosetta_worktree_fingerprint(root, &last) != 0) last = 0;
     while (daemon_running && autosave_is_on(root)) {
         unsigned long long current = 0;
-        if (roseta_worktree_fingerprint(root, &current) != 0) {
+        if (rosetta_worktree_fingerprint(root, &current) != 0) {
             log_line(root, "could not scan the working tree");
             sleep_interval(configured_interval(root));
             continue;
@@ -314,13 +314,13 @@ static int stop_existing(const char *root, int announce)
     return 0;
 }
 
-int roseta_autosave_on(const char *root, unsigned long interval_seconds)
+int rosetta_autosave_on(const char *root, unsigned long interval_seconds)
 {
     if (root == NULL || interval_seconds < 1 || interval_seconds > 7UL * 24UL * 60UL * 60UL) return -1;
     if (stop_existing(root, 0) != 0) return -1;
-    if (roseta_config_set(root, "autosave", "on") != 0 ||
-        roseta_config_set_id(root, "autosave_interval", interval_seconds) != 0) {
-        (void)roseta_config_set(root, "autosave", "off");
+    if (rosetta_config_set(root, "autosave", "on") != 0 ||
+        rosetta_config_set_id(root, "autosave_interval", interval_seconds) != 0) {
+        (void)rosetta_config_set(root, "autosave", "off");
         return -1;
     }
 
@@ -346,7 +346,10 @@ int roseta_autosave_on(const char *root, unsigned long interval_seconds)
             if (null_fd > STDERR_FILENO) (void)close(null_fd);
         }
         int started = write_pid(root, getpid()) == 0 ? 1 : 0;
-        if (started) (void)write(handshake[1], "1", 1);
+        if (started) {
+            ssize_t sent = write(handshake[1], "1", 1);
+            (void)sent;
+        }
         (void)close(handshake[1]);
         if (started) {
             daemon_loop(root);
@@ -362,26 +365,26 @@ int roseta_autosave_on(const char *root, unsigned long interval_seconds)
     } while (got < 0 && errno == EINTR);
     (void)close(handshake[0]);
     if (got != 1 || ready != '1') {
-        (void)roseta_config_set(root, "autosave", "off");
+        (void)rosetta_config_set(root, "autosave", "off");
         fprintf(stderr, "Could not start auto-save.\n");
         return -1;
     }
     printf("Auto-save is on. A snapshot is saved after changes, checked every %lu second%s.\n",
            interval_seconds, interval_seconds == 1 ? "" : "s");
-    puts("Turn it off with 'roseta autosave off'.");
+    puts("Turn it off with 'rosetta autosave off'.");
     return 0;
 }
 
-int roseta_autosave_off(const char *root)
+int rosetta_autosave_off(const char *root)
 {
     if (root == NULL) return -1;
     if (stop_existing(root, 1) != 0) return -1;
-    if (roseta_config_set(root, "autosave", "off") != 0) return -1;
+    if (rosetta_config_set(root, "autosave", "off") != 0) return -1;
     puts("Auto-save will not create new snapshots.");
     return 0;
 }
 
-int roseta_autosave_status(const char *root)
+int rosetta_autosave_status(const char *root)
 {
     if (root == NULL) return -1;
     unsigned long seconds = configured_interval(root);
@@ -391,7 +394,7 @@ int roseta_autosave_status(const char *root)
         printf("Auto-save is on, checking every %lu second%s (process %ld).\n",
                seconds, seconds == 1 ? "" : "s", (long)pid);
     } else if (autosave_is_on(root)) {
-        puts("Auto-save is marked on, but no process is running. Run 'roseta autosave on --every 10m'.");
+        puts("Auto-save is marked on, but no process is running. Run 'rosetta autosave on --every 10m'.");
         return 1;
     } else {
         puts("Auto-save is off.");

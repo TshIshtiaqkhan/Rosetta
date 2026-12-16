@@ -63,12 +63,12 @@ static void remove_tree(const char *root)
     char path[4096];
     const char *subdirs[] = {"objects", "commits", "undo", "jobs", "refs/heads"};
     for (size_t i = 0; i < sizeof(subdirs) / sizeof(subdirs[0]); ++i) {
-        assert(snprintf(path, sizeof(path), "%s/.roseta/%s", root, subdirs[i]) > 0);
+        assert(snprintf(path, sizeof(path), "%s/.rosetta/%s", root, subdirs[i]) > 0);
         empty_dir(path);
     }
-    assert(snprintf(path, sizeof(path), "%s/.roseta/refs", root) > 0);
+    assert(snprintf(path, sizeof(path), "%s/.rosetta/refs", root) > 0);
     empty_dir(path);
-    assert(snprintf(path, sizeof(path), "%s/.roseta", root) > 0);
+    assert(snprintf(path, sizeof(path), "%s/.rosetta", root) > 0);
     empty_dir(path);
     /* Remove the worktree files, then the repository root itself. */
     empty_dir(root);
@@ -77,20 +77,20 @@ static void remove_tree(const char *root)
 int main(void)
 {
     /* --- Queue ordering and persistence (no execution) --- */
-    char temporary_a[] = "/tmp/roseta-jobs-queue.XXXXXX";
+    char temporary_a[] = "/tmp/rosetta-jobs-queue.XXXXXX";
     char *root = mkdtemp(temporary_a);
     assert(root != NULL);
-    assert(roseta_init(root) == 0);
+    assert(rosetta_init(root) == 0);
 
     unsigned long first = 0, second = 0, third = 0;
-    assert(roseta_jobs_enqueue(root, "alpha", &first) == 0);
-    assert(roseta_jobs_enqueue(root, "beta", &second) == 0);
-    assert(roseta_jobs_enqueue(root, "gamma", &third) == 0);
+    assert(rosetta_jobs_enqueue(root, "alpha", &first) == 0);
+    assert(rosetta_jobs_enqueue(root, "beta", &second) == 0);
+    assert(rosetta_jobs_enqueue(root, "gamma", &third) == 0);
     /* FIFO ids are assigned in the order jobs are queued. */
     assert(first == 1 && second == 2 && third == 3);
 
     capture_start();
-    assert(roseta_jobs_list(root) == 0);
+    assert(rosetta_jobs_list(root) == 0);
     const char *out = capture_stop();
     assert(strstr(out, "alpha") != NULL);
     assert(strstr(out, "beta") != NULL);
@@ -105,50 +105,50 @@ int main(void)
     /* Messages with whitespace and quotes survive the hex round-trip. */
     const char *tricky = "line one\nline \"two\" with \"quotes\"";
     unsigned long fourth = 0;
-    assert(roseta_jobs_enqueue(root, tricky, &fourth) == 0);
+    assert(rosetta_jobs_enqueue(root, tricky, &fourth) == 0);
     assert(fourth == 4);
     capture_start();
-    assert(roseta_jobs_list(root) == 0);
+    assert(rosetta_jobs_list(root) == 0);
     out = capture_stop();
     assert(strstr(out, "line one\nline \"two\" with \"quotes\"") != NULL);
 
     /* Ids keep increasing after the counter is persisted; a restart of the
      * process (fresh call) must not reuse an id. */
     unsigned long fifth = 0;
-    assert(roseta_jobs_enqueue(root, "epsilon", &fifth) == 0);
+    assert(rosetta_jobs_enqueue(root, "epsilon", &fifth) == 0);
     assert(fifth == 5);
 
     /* A corrupt job file is skipped rather than crashing the listing. */
     char corrupt[4096];
-    assert(snprintf(corrupt, sizeof(corrupt), "%s/.roseta/jobs/job-99", root) > 0);
+    assert(snprintf(corrupt, sizeof(corrupt), "%s/.rosetta/jobs/job-99", root) > 0);
     FILE *bad = fopen(corrupt, "wb");
     assert(bad != NULL);
     assert(fwrite("not a job", 1, 9, bad) == 9);
     assert(fclose(bad) == 0);
     capture_start();
-    assert(roseta_jobs_list(root) == 0);
+    assert(rosetta_jobs_list(root) == 0);
     out = capture_stop();
     assert(strstr(out, "alpha") != NULL); /* valid jobs still shown */
 
     remove_tree(root);
 
     /* --- FIFO execution order --- */
-    char temporary_b[] = "/tmp/roseta-jobs-run.XXXXXX";
+    char temporary_b[] = "/tmp/rosetta-jobs-run.XXXXXX";
     char *run_root = mkdtemp(temporary_b);
     assert(run_root != NULL);
-    assert(roseta_init(run_root) == 0);
+    assert(rosetta_init(run_root) == 0);
     write_file(run_root, "c.txt", "data\n");
-    assert(roseta_add(run_root, "c.txt") == 0);
+    assert(rosetta_add(run_root, "c.txt") == 0);
 
     unsigned long run_first = 0, run_second = 0;
-    assert(roseta_jobs_enqueue(run_root, "first-commit", &run_first) == 0);
-    assert(roseta_jobs_enqueue(run_root, "second-commit", &run_second) == 0);
+    assert(rosetta_jobs_enqueue(run_root, "first-commit", &run_first) == 0);
+    assert(rosetta_jobs_enqueue(run_root, "second-commit", &run_second) == 0);
     assert(run_first < run_second);
 
-    assert(roseta_jobs_run(run_root) == 0);
+    assert(rosetta_jobs_run(run_root) == 0);
 
     capture_start();
-    assert(roseta_jobs_list(run_root) == 0);
+    assert(rosetta_jobs_list(run_root) == 0);
     out = capture_stop();
     /*
      * The runner drains the lowest id first. It consumes the staged file and

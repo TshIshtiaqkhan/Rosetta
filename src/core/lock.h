@@ -1,15 +1,15 @@
-#ifndef ROSETA_LOCK_H
-#define ROSETA_LOCK_H
+#ifndef ROSETTA_LOCK_H
+#define ROSETTA_LOCK_H
 
 /*
- * Repository lock. One process at a time may mutate .roseta/.
- * The lock is advisory (flock) and lives in .roseta/lock.
+ * Repository lock. One process at a time may mutate .rosetta/.
+ * The lock is advisory (flock) and lives in .rosetta/lock.
  */
 typedef struct {
     int fd;
-} RosetaLock;
+} RosettaLock;
 
-int roseta_lock_acquire(const char *root, RosetaLock *lock);
-void roseta_lock_release(RosetaLock *lock);
+int rosetta_lock_acquire(const char *root, RosettaLock *lock);
+void rosetta_lock_release(RosettaLock *lock);
 
 #endif

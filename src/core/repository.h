@@ -1,5 +1,5 @@
-#ifndef ROSETA_REPOSITORY_H
-#define ROSETA_REPOSITORY_H
+#ifndef ROSETTA_REPOSITORY_H
+#define ROSETTA_REPOSITORY_H
 
 #include <stddef.h>
 #include <time.h>
@@ -8,12 +8,12 @@ typedef struct {
     char *path;
     char hash[65];
     int deleted;
-} RosetaEntry;
+} RosettaEntry;
 
 typedef struct {
-    RosetaEntry *items;
+    RosettaEntry *items;
     size_t count;
-} RosetaEntries;
+} RosettaEntries;
 
 typedef struct {
     char id[65];
@@ -22,8 +22,8 @@ typedef struct {
     long long timestamp;
     char *author;
     char *message;
-    RosetaEntries entries;
-} RosetaCommit;
+    RosettaEntries entries;
+} RosettaCommit;
 
 typedef struct {
     unsigned int depth;
@@ -31,7 +31,7 @@ typedef struct {
     int show_size;
     int status_only;
     int json;
-} RosetaTreeOptions;
+} RosettaTreeOptions;
 
 typedef struct {
     unsigned long long larger_than;
@@ -41,33 +41,33 @@ typedef struct {
     time_t modified_after;
     int has_modified_after;
     const char *status;
-} RosetaFindOptions;
+} RosettaFindOptions;
 
-int roseta_find_root(char *root, size_t capacity);
-int roseta_init(const char *path);
-int roseta_has_staged(const char *root);
-int roseta_add(const char *root, const char *path);
-int roseta_add_many(const char *root, const char *const paths[], size_t count);
-int roseta_read_object(const char *root, const char *hash, unsigned char **data, size_t *length);
-int roseta_remove(const char *root, const char *path);
-int roseta_commit(const char *root, const char *message, char id[65]);
-int roseta_commit_preview(const char *root, const char *message);
-int roseta_log(const char *root);
-int roseta_log_limit(const char *root, size_t limit);
-int roseta_tree(const char *root);
-int roseta_tree_with_options(const char *root, const RosetaTreeOptions *options);
-int roseta_find(const char *root, const RosetaFindOptions *options);
-int roseta_recover(const char *root);
-int roseta_undo_last(char *label, size_t capacity, int dry_run);
-int roseta_memory_report(const char *root);
-int roseta_login(const char *root, const char *name);
-int roseta_whoami(const char *root);
-int roseta_branch(const char *root, const char *name);
-int roseta_checkout(const char *root, const char *name);
-int roseta_merge(const char *root, const char *name);
-int roseta_load_entries(const char *path, RosetaEntries *entries);
-int roseta_load_commit(const char *root, const char *id, RosetaCommit *commit);
-void roseta_entries_free(RosetaEntries *entries);
-void roseta_commit_free(RosetaCommit *commit);
+int rosetta_find_root(char *root, size_t capacity);
+int rosetta_init(const char *path);
+int rosetta_has_staged(const char *root);
+int rosetta_add(const char *root, const char *path);
+int rosetta_add_many(const char *root, const char *const paths[], size_t count);
+int rosetta_read_object(const char *root, const char *hash, unsigned char **data, size_t *length);
+int rosetta_remove(const char *root, const char *path);
+int rosetta_commit(const char *root, const char *message, char id[65]);
+int rosetta_commit_preview(const char *root, const char *message);
+int rosetta_log(const char *root);
+int rosetta_log_limit(const char *root, size_t limit);
+int rosetta_tree(const char *root);
+int rosetta_tree_with_options(const char *root, const RosettaTreeOptions *options);
+int rosetta_find(const char *root, const RosettaFindOptions *options);
+int rosetta_recover(const char *root);
+int rosetta_undo_last(char *label, size_t capacity, int dry_run);
+int rosetta_memory_report(const char *root);
+int rosetta_login(const char *root, const char *name);
+int rosetta_whoami(const char *root);
+int rosetta_branch(const char *root, const char *name);
+int rosetta_checkout(const char *root, const char *name);
+int rosetta_merge(const char *root, const char *name);
+int rosetta_load_entries(const char *path, RosettaEntries *entries);
+int rosetta_load_commit(const char *root, const char *id, RosettaCommit *commit);
+void rosetta_entries_free(RosettaEntries *entries);
+void rosetta_commit_free(RosettaCommit *commit);
 
 #endif
