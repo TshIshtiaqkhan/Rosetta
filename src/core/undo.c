@@ -74,7 +74,7 @@ static int read_file(const char *path, char **data, size_t *length)
 
 static int undo_directory(const char *root, char *path, size_t capacity)
 {
-    if (metadata_path(root, ".roseta/undo", path, capacity) != 0) return -1;
+    if (metadata_path(root, ".rosetta/undo", path, capacity) != 0) return -1;
     if (mkdir(path, 0700) != 0 && errno != EEXIST) return -1;
     return 0;
 }
@@ -83,7 +83,7 @@ static int read_top(const char *root, unsigned long *top)
 {
     char directory[PATH_MAX], path[PATH_MAX];
     if (undo_directory(root, directory, sizeof(directory)) != 0 ||
-        metadata_path(root, ".roseta/undo/top", path, sizeof(path)) != 0) return -1;
+        metadata_path(root, ".rosetta/undo/top", path, sizeof(path)) != 0) return -1;
     char *data;
     size_t length;
     if (read_file(path, &data, &length) != 0) {
@@ -104,7 +104,7 @@ static int write_top(const char *root, unsigned long top)
 {
     char path[PATH_MAX];
     char text[32];
-    if (metadata_path(root, ".roseta/undo/top", path, sizeof(path)) != 0) return -1;
+    if (metadata_path(root, ".rosetta/undo/top", path, sizeof(path)) != 0) return -1;
     int length = snprintf(text, sizeof(text), "%lu\n", top);
     return length > 0 ? atomic_write(path, text, (size_t)length) : -1;
 }
@@ -112,12 +112,12 @@ static int write_top(const char *root, unsigned long top)
 static int slot_path(const char *root, unsigned long slot, const char *suffix, char *path, size_t capacity)
 {
     char relative[64];
-    int written = snprintf(relative, sizeof(relative), ".roseta/undo/%lu.%s", slot, suffix);
+    int written = snprintf(relative, sizeof(relative), ".rosetta/undo/%lu.%s", slot, suffix);
     if (written < 0 || (size_t)written >= sizeof(relative)) return -1;
     return metadata_path(root, relative, path, capacity);
 }
 
-int roseta_undo_push(const char *root, const char *label, const char *index_data, size_t index_length,
+int rosetta_undo_push(const char *root, const char *label, const char *index_data, size_t index_length,
                      const char *head)
 {
     if (root == NULL || label == NULL || index_data == NULL) return -1;
@@ -136,7 +136,7 @@ int roseta_undo_push(const char *root, const char *label, const char *index_data
     return write_top(root, slot);
 }
 
-int roseta_undo_preview(const char *root, char *label, size_t capacity)
+int rosetta_undo_preview(const char *root, char *label, size_t capacity)
 {
     if (root == NULL || label == NULL || capacity == 0) return -1;
     unsigned long top;
@@ -167,8 +167,8 @@ static int restore(const char *root, unsigned long slot)
     while (head_length > 0 && (head_data[head_length - 1] == '\n' || head_data[head_length - 1] == '\r'))
         head_data[--head_length] = '\0';
     char target_index[PATH_MAX], target_head[PATH_MAX];
-    int result = metadata_path(root, ".roseta/index", target_index, sizeof(target_index));
-    if (result == 0) result = metadata_path(root, ".roseta/refs/HEAD", target_head, sizeof(target_head));
+    int result = metadata_path(root, ".rosetta/index", target_index, sizeof(target_index));
+    if (result == 0) result = metadata_path(root, ".rosetta/refs/HEAD", target_head, sizeof(target_head));
     if (result == 0) result = atomic_write(target_index, index_data, index_length);
     if (result == 0) {
         char line[80];
@@ -182,9 +182,9 @@ static int restore(const char *root, unsigned long slot)
     return result;
 }
 
-int roseta_undo_pop(const char *root, char *label, size_t capacity)
+int rosetta_undo_pop(const char *root, char *label, size_t capacity)
 {
-    if (roseta_undo_preview(root, label, capacity) != 0) return -1;
+    if (rosetta_undo_preview(root, label, capacity) != 0) return -1;
     unsigned long top;
     if (read_top(root, &top) != 0 || top == 0) return -1;
     if (restore(root, top) != 0) return -1;
@@ -195,7 +195,7 @@ int roseta_undo_pop(const char *root, char *label, size_t capacity)
     return write_top(root, top - 1);
 }
 
-size_t roseta_undo_count(const char *root)
+size_t rosetta_undo_count(const char *root)
 {
     unsigned long top;
     if (read_top(root, &top) != 0) return 0;

@@ -3,7 +3,7 @@
 *.a
 *.so
 *.out
-/roseta
+/rosetta
 /build/
 /src/tests/test_sha256
 /src/tests/test_stage_queue

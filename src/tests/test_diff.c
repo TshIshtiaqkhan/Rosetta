@@ -63,12 +63,12 @@ static void remove_tree(const char *root)
     char path[4096];
     const char *subdirs[] = {"objects", "commits", "undo", "jobs", "refs/heads"};
     for (size_t i = 0; i < sizeof(subdirs) / sizeof(subdirs[0]); ++i) {
-        assert(snprintf(path, sizeof(path), "%s/.roseta/%s", root, subdirs[i]) > 0);
+        assert(snprintf(path, sizeof(path), "%s/.rosetta/%s", root, subdirs[i]) > 0);
         empty_dir(path);
     }
-    assert(snprintf(path, sizeof(path), "%s/.roseta/refs", root) > 0);
+    assert(snprintf(path, sizeof(path), "%s/.rosetta/refs", root) > 0);
     empty_dir(path);
-    assert(snprintf(path, sizeof(path), "%s/.roseta", root) > 0);
+    assert(snprintf(path, sizeof(path), "%s/.rosetta", root) > 0);
     empty_dir(path);
     /* Remove the worktree files, then the repository root itself. */
     empty_dir(root);
@@ -76,34 +76,34 @@ static void remove_tree(const char *root)
 
 int main(void)
 {
-    char temporary[] = "/tmp/roseta-diff-test.XXXXXX";
+    char temporary[] = "/tmp/rosetta-diff-test.XXXXXX";
     char *root = mkdtemp(temporary);
     assert(root != NULL);
-    assert(roseta_init(root) == 0);
+    assert(rosetta_init(root) == 0);
 
     /* No history and no changes: the diff explains there is nothing to show. */
     capture_start();
-    assert(roseta_diff(root, NULL, 0) == 0);
+    assert(rosetta_diff(root, NULL, 0) == 0);
     assert(strstr(capture_stop(), "No changes to show.") != NULL);
 
     /* Build a committed baseline. */
     const char *v1 = "one\ntwo\nthree\n";
     write_file(root, "a.txt", v1, strlen(v1));
-    assert(roseta_add(root, "a.txt") == 0);
+    assert(rosetta_add(root, "a.txt") == 0);
     char commit_id[65];
-    assert(roseta_commit(root, "v1", commit_id) == 0);
+    assert(rosetta_commit(root, "v1", commit_id) == 0);
     assert(strlen(commit_id) == 64);
 
     /* Working copy identical to the last save: nothing to show. */
     capture_start();
-    assert(roseta_diff(root, NULL, 0) == 0);
+    assert(rosetta_diff(root, NULL, 0) == 0);
     assert(strstr(capture_stop(), "No changes to show.") != NULL);
 
     /* Modified working copy: one changed line and one added line. */
     const char *v2 = "one\nTWO\nthree\nfour\n";
     write_file(root, "a.txt", v2, strlen(v2));
     capture_start();
-    assert(roseta_diff(root, NULL, 0) == 0);
+    assert(rosetta_diff(root, NULL, 0) == 0);
     const char *out = capture_stop();
     assert(strstr(out, "-two") != NULL);
     assert(strstr(out, "+TWO") != NULL);
@@ -112,16 +112,16 @@ int main(void)
 
     /* Staging the change makes the staged diff report the same edit while
      * the working copy and the index now agree. */
-    assert(roseta_add(root, "a.txt") == 0);
+    assert(rosetta_add(root, "a.txt") == 0);
     capture_start();
-    assert(roseta_diff(root, NULL, 1) == 0);
+    assert(rosetta_diff(root, NULL, 1) == 0);
     out = capture_stop();
     assert(strstr(out, "-two") != NULL);
     assert(strstr(out, "+TWO") != NULL);
 
     /* A path-scoped diff touches only that file. */
     capture_start();
-    assert(roseta_diff(root, "a.txt", 0) == 0);
+    assert(rosetta_diff(root, "a.txt", 0) == 0);
     out = capture_stop();
     assert(strstr(out, "--- a/a.txt") != NULL);
 
@@ -129,7 +129,7 @@ int main(void)
     const char binary[] = {'x', '\0', 'y', 'z', '\n'};
     write_file(root, "a.txt", binary, sizeof(binary));
     capture_start();
-    assert(roseta_diff(root, "a.txt", 0) == 0);
+    assert(rosetta_diff(root, "a.txt", 0) == 0);
     assert(strstr(capture_stop(), "Binary files differ.") != NULL);
 
     remove_tree(root);

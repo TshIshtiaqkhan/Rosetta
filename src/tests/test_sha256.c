@@ -5,13 +5,13 @@
 
 static int check(const char *input, const char *expected)
 {
-    RosetaSha256 context;
+    RosettaSha256 context;
     unsigned char digest[32];
     char hex[65];
-    roseta_sha256_init(&context);
-    roseta_sha256_update(&context, input, strlen(input));
-    roseta_sha256_final(&context, digest);
-    roseta_sha256_hex(digest, hex);
+    rosetta_sha256_init(&context);
+    rosetta_sha256_update(&context, input, strlen(input));
+    rosetta_sha256_final(&context, digest);
+    rosetta_sha256_hex(digest, hex);
     if (strcmp(hex, expected) != 0) {
         fprintf(stderr, "SHA-256 mismatch for '%s': %s\n", input, hex);
         return 1;

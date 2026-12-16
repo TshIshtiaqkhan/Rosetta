@@ -1,5 +1,5 @@
-#ifndef ROSETA_HASH_TABLE_H
-#define ROSETA_HASH_TABLE_H
+#ifndef ROSETTA_HASH_TABLE_H
+#define ROSETTA_HASH_TABLE_H
 
 #include <stddef.h>
 
@@ -7,19 +7,19 @@ typedef struct {
     char *key;
     int value;
     int used;
-} RosetaHashSlot;
+} RosettaHashSlot;
 
 typedef struct {
-    RosetaHashSlot *slots;
+    RosettaHashSlot *slots;
     size_t capacity;
     size_t count;
-} RosetaHashTable;
+} RosettaHashTable;
 
-void roseta_hash_table_init(RosetaHashTable *table);
-void roseta_hash_table_free(RosetaHashTable *table);
-int roseta_hash_table_contains(const RosetaHashTable *table, const char *key);
-int roseta_hash_table_insert(RosetaHashTable *table, const char *key);
-int roseta_hash_table_insert_value(RosetaHashTable *table, const char *key, int value);
-int roseta_hash_table_get(const RosetaHashTable *table, const char *key, int *value);
+void rosetta_hash_table_init(RosettaHashTable *table);
+void rosetta_hash_table_free(RosettaHashTable *table);
+int rosetta_hash_table_contains(const RosettaHashTable *table, const char *key);
+int rosetta_hash_table_insert(RosettaHashTable *table, const char *key);
+int rosetta_hash_table_insert_value(RosettaHashTable *table, const char *key, int value);
+int rosetta_hash_table_get(const RosettaHashTable *table, const char *key, int *value);
 
 #endif

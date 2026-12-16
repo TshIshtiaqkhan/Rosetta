@@ -29,7 +29,7 @@ typedef struct {
     long long created;
     long long started;
     long long finished;
-} RosetaJob;
+} RosettaJob;
 
 static int metadata_path(const char *root, const char *relative, char *path, size_t capacity)
 {
@@ -90,7 +90,7 @@ static int read_file(const char *path, char **data, size_t *length)
 
 static int jobs_directory(const char *root, char *path, size_t capacity)
 {
-    if (metadata_path(root, ".roseta/jobs", path, capacity) != 0) return -1;
+    if (metadata_path(root, ".rosetta/jobs", path, capacity) != 0) return -1;
     if (mkdir(path, 0700) != 0 && errno != EEXIST) return -1;
     return 0;
 }
@@ -98,7 +98,7 @@ static int jobs_directory(const char *root, char *path, size_t capacity)
 static int job_path(const char *root, unsigned long id, char *path, size_t capacity)
 {
     char relative[64];
-    int written = snprintf(relative, sizeof(relative), ".roseta/jobs/job-%lu", id);
+    int written = snprintf(relative, sizeof(relative), ".rosetta/jobs/job-%lu", id);
     if (written < 0 || (size_t)written >= sizeof(relative)) return -1;
     return metadata_path(root, relative, path, capacity);
 }
@@ -156,13 +156,13 @@ static int decode_hex(const char *hex, char **text)
     return 0;
 }
 
-static void job_free(RosetaJob *job)
+static void job_free(RosettaJob *job)
 {
     free(job->message);
     memset(job, 0, sizeof(*job));
 }
 
-static int parse_job(const char *data, size_t length, RosetaJob *job)
+static int parse_job(const char *data, size_t length, RosettaJob *job)
 {
     memset(job, 0, sizeof(*job));
     char *copy = malloc(length + 1);
@@ -170,8 +170,8 @@ static int parse_job(const char *data, size_t length, RosetaJob *job)
     memcpy(copy, data, length);
     copy[length] = '\0';
     char *cursor = copy;
-    if (strncmp(cursor, "ROSETAJOB1\n", 11) != 0) { free(copy); return -1; }
-    cursor += 11;
+    if (strncmp(cursor, "ROSETTAJOB1\n", 12) != 0) { free(copy); return -1; }
+    cursor += 12;
     while (*cursor != '\0') {
         char *newline = strchr(cursor, '\n');
         if (newline == NULL) { free(copy); return -1; }
@@ -192,7 +192,7 @@ static int parse_job(const char *data, size_t length, RosetaJob *job)
     return job->id != 0 && job->state[0] != '\0' && job->message != NULL ? 0 : -1;
 }
 
-static int load_job(const char *root, unsigned long id, RosetaJob *job)
+static int load_job(const char *root, unsigned long id, RosettaJob *job)
 {
     char path[PATH_MAX];
     char *data;
@@ -204,7 +204,7 @@ static int load_job(const char *root, unsigned long id, RosetaJob *job)
     return 0;
 }
 
-static int save_job(const char *root, RosetaJob *job)
+static int save_job(const char *root, RosettaJob *job)
 {
     char path[PATH_MAX];
     if (job_path(root, job->id, path, sizeof(path)) != 0) return -1;
@@ -212,7 +212,7 @@ static int save_job(const char *root, RosetaJob *job)
     char *buffer = malloc(capacity);
     if (buffer == NULL) return -1;
     buffer[0] = '\0';
-    int written = snprintf(buffer, capacity, "ROSETAJOB1\nid %lu\nstate %s\nresult %s\ncreated %lld\nstarted %lld\nfinished %lld\nmessage ",
+    int written = snprintf(buffer, capacity, "ROSETTAJOB1\nid %lu\nstate %s\nresult %s\ncreated %lld\nstarted %lld\nfinished %lld\nmessage ",
                            job->id, job->state, job->result[0] == '\0' ? "-" : job->result,
                            job->created, job->started, job->finished);
     if (written < 0) { free(buffer); return -1; }
@@ -231,7 +231,7 @@ static int read_next_id(const char *root, unsigned long *next)
 {
     char path[PATH_MAX];
     *next = 1;
-    if (metadata_path(root, ".roseta/jobs/next", path, sizeof(path)) != 0) return -1;
+    if (metadata_path(root, ".rosetta/jobs/next", path, sizeof(path)) != 0) return -1;
     char *data;
     size_t length;
     if (read_file(path, &data, &length) != 0) return errno == ENOENT ? 0 : -1;
@@ -248,21 +248,21 @@ static int write_next_id(const char *root, unsigned long next)
 {
     char path[PATH_MAX];
     char text[32];
-    if (metadata_path(root, ".roseta/jobs/next", path, sizeof(path)) != 0) return -1;
+    if (metadata_path(root, ".rosetta/jobs/next", path, sizeof(path)) != 0) return -1;
     int length = snprintf(text, sizeof(text), "%lu\n", next);
     return length > 0 ? atomic_write(path, text, (size_t)length) : -1;
 }
 
-int roseta_jobs_enqueue(const char *root, const char *message, unsigned long *id)
+int rosetta_jobs_enqueue(const char *root, const char *message, unsigned long *id)
 {
     if (root == NULL || message == NULL) return -1;
     char directory[PATH_MAX];
     if (jobs_directory(root, directory, sizeof(directory)) != 0) return -1;
-    RosetaLock lock;
-    if (roseta_lock_acquire(root, &lock) != 0) return -1;
+    RosettaLock lock;
+    if (rosetta_lock_acquire(root, &lock) != 0) return -1;
     unsigned long next;
-    if (read_next_id(root, &next) != 0) { roseta_lock_release(&lock); return -1; }
-    RosetaJob job;
+    if (read_next_id(root, &next) != 0) { rosetta_lock_release(&lock); return -1; }
+    RosettaJob job;
     memset(&job, 0, sizeof(job));
     job.id = next;
     snprintf(job.state, sizeof(job.state), "queued");
@@ -270,7 +270,7 @@ int roseta_jobs_enqueue(const char *root, const char *message, unsigned long *id
     job.created = (long long)time(NULL);
     int result = save_job(root, &job);
     if (result == 0) result = write_next_id(root, next + 1);
-    roseta_lock_release(&lock);
+    rosetta_lock_release(&lock);
     if (result == 0 && id != NULL) *id = next;
     return result;
 }
@@ -320,7 +320,7 @@ static int find_next_queued(const char *root, unsigned long *id)
     if (collect_ids(root, &ids, &count) != 0) return -1;
     int found = 0;
     for (size_t i = 0; i < count; ++i) {
-        RosetaJob job;
+        RosettaJob job;
         if (load_job(root, ids[i], &job) != 0) continue;
         if (strcmp(job.state, "queued") == 0) { *id = ids[i]; found = 1; }
         job_free(&job);
@@ -330,12 +330,12 @@ static int find_next_queued(const char *root, unsigned long *id)
     return found ? 0 : 1;
 }
 
-int roseta_jobs_run(const char *root)
+int rosetta_jobs_run(const char *root)
 {
     char directory[PATH_MAX];
     if (jobs_directory(root, directory, sizeof(directory)) != 0) return -1;
     char runner_path[PATH_MAX];
-    if (metadata_path(root, ".roseta/jobs/.runner", runner_path, sizeof(runner_path)) != 0) return -1;
+    if (metadata_path(root, ".rosetta/jobs/.runner", runner_path, sizeof(runner_path)) != 0) return -1;
     int runner = open(runner_path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
     if (runner < 0) return -1;
     while (flock(runner, LOCK_EX) != 0 && errno == EINTR) { }
@@ -345,13 +345,13 @@ int roseta_jobs_run(const char *root)
         int next = find_next_queued(root, &id);
         if (next == 1) break;
         if (next != 0) { result = -1; break; }
-        RosetaJob job;
+        RosettaJob job;
         if (load_job(root, id, &job) != 0) { result = -1; break; }
         snprintf(job.state, sizeof(job.state), "running");
         job.started = (long long)time(NULL);
         if (save_job(root, &job) != 0) { job_free(&job); result = -1; break; }
         char commit_id[65];
-        int committed = roseta_commit(root, job.message, commit_id);
+        int committed = rosetta_commit(root, job.message, commit_id);
         if (committed == 0) {
             snprintf(job.state, sizeof(job.state), "done");
             snprintf(job.result, sizeof(job.result), "%s", commit_id);
@@ -369,7 +369,7 @@ int roseta_jobs_run(const char *root)
     return result;
 }
 
-int roseta_jobs_list(const char *root)
+int rosetta_jobs_list(const char *root)
 {
     unsigned long *ids;
     size_t count;
@@ -381,7 +381,7 @@ int roseta_jobs_list(const char *root)
     }
     puts("Background jobs run in the order they were queued.");
     for (size_t i = 0; i < count; ++i) {
-        RosetaJob job;
+        RosettaJob job;
         if (load_job(root, ids[i], &job) != 0) continue;
         printf("#%lu [%s] %s", job.id, job.state, job.message);
         if (strcmp(job.state, "done") == 0 && job.result[0] != '\0') printf(" -> %s", job.result);
@@ -392,10 +392,29 @@ int roseta_jobs_list(const char *root)
     return 0;
 }
 
-int roseta_commit_background(const char *root, const char *message)
+int rosetta_jobs_summary(const char *root, size_t *queued, size_t *running)
+{
+    if (root == NULL || queued == NULL || running == NULL) return -1;
+    *queued = 0;
+    *running = 0;
+    unsigned long *ids;
+    size_t count;
+    if (collect_ids(root, &ids, &count) != 0) return -1;
+    for (size_t i = 0; i < count; ++i) {
+        RosettaJob job;
+        if (load_job(root, ids[i], &job) != 0) continue;
+        if (strcmp(job.state, "queued") == 0) (*queued)++;
+        else if (strcmp(job.state, "running") == 0) (*running)++;
+        job_free(&job);
+    }
+    free(ids);
+    return 0;
+}
+
+int rosetta_commit_background(const char *root, const char *message)
 {
     unsigned long id;
-    if (roseta_jobs_enqueue(root, message, &id) != 0) return -1;
+    if (rosetta_jobs_enqueue(root, message, &id) != 0) return -1;
     pid_t child = fork();
     if (child < 0) return -1;
     if (child == 0) {
@@ -405,9 +424,9 @@ int roseta_commit_background(const char *root, const char *message)
             (void)dup2(null_fd, STDERR_FILENO);
             if (null_fd > STDERR_FILENO) (void)close(null_fd);
         }
-        (void)roseta_jobs_run(root);
+        (void)rosetta_jobs_run(root);
         _exit(0);
     }
-    printf("Background commit #%lu queued. Check it with 'roseta jobs'.\n", id);
+    printf("Background commit #%lu queued. Check it with 'rosetta jobs'.\n", id);
     return 0;
 }

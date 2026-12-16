@@ -42,7 +42,7 @@ static const Synonym synonyms[] = {
     {"check my project for problems", "doctor", NULL},
     {"save a backup every 10 minutes", "autosave-on", NULL},
     {"turn off auto save", "autosave-off", NULL},
-    {"how much memory is roseta using", "status-memory", NULL},
+    {"how much memory is rosetta using", "status-memory", NULL},
     {"how much space is my project using", "size", NULL},
     {"show my biggest folders", "size", NULL},
     {"show my disk usage", "size", NULL},
@@ -51,9 +51,11 @@ static const Synonym synonyms[] = {
     {"make the colors easier to read", "theme", NULL},
     {"turn off colors", "theme", NULL},
     {"show me the color themes", "theme", NULL},
+    {"open rosetta", "shell", NULL},
+    {"open rosetta without the banner", "shell-quiet", NULL},
 };
 
-static RosetaHashTable synonym_table;
+static RosettaHashTable synonym_table;
 static int synonym_table_ready;
 static int synonym_table_failed;
 
@@ -68,7 +70,7 @@ static const char *const command_names[] = {
  * phase in the PRD, so the table is empty; the function stays so callers and
  * the fuzzy-matching path keep one place to ask.
  */
-const char *roseta_reserved_phase(const char *name)
+const char *rosetta_reserved_phase(const char *name)
 {
     (void)name;
     return NULL;
@@ -94,26 +96,26 @@ static const Keyword keywords[] = {
     {"show", "tree"},
 };
 
-void roseta_parser_cleanup(void)
+void rosetta_parser_cleanup(void)
 {
     if (!synonym_table_ready) return;
-    roseta_hash_table_free(&synonym_table);
+    rosetta_hash_table_free(&synonym_table);
     synonym_table_ready = 0;
 }
 
 static void synonym_table_build(void)
 {
     if (synonym_table_ready || synonym_table_failed) return;
-    roseta_hash_table_init(&synonym_table);
+    rosetta_hash_table_init(&synonym_table);
     for (size_t i = 0; i < sizeof(synonyms) / sizeof(synonyms[0]); ++i) {
-        if (roseta_hash_table_insert_value(&synonym_table, synonyms[i].phrase, (int)i) != 0) {
-            roseta_hash_table_free(&synonym_table);
+        if (rosetta_hash_table_insert_value(&synonym_table, synonyms[i].phrase, (int)i) != 0) {
+            rosetta_hash_table_free(&synonym_table);
             synonym_table_failed = 1;
             return;
         }
     }
     synonym_table_ready = 1;
-    atexit(roseta_parser_cleanup);
+    atexit(rosetta_parser_cleanup);
 }
 
 static const Synonym *synonym_lookup(const char *phrase)
@@ -121,12 +123,12 @@ static const Synonym *synonym_lookup(const char *phrase)
     synonym_table_build();
     if (!synonym_table_ready) return NULL;
     int index;
-    if (!roseta_hash_table_get(&synonym_table, phrase, &index)) return NULL;
+    if (!rosetta_hash_table_get(&synonym_table, phrase, &index)) return NULL;
     if (index < 0 || (size_t)index >= sizeof(synonyms) / sizeof(synonyms[0])) return NULL;
     return &synonyms[index];
 }
 
-int roseta_parse_size(const char *text, unsigned long long *bytes)
+int rosetta_parse_size(const char *text, unsigned long long *bytes)
 {
     if (text == NULL || bytes == NULL) return -1;
     const char *cursor = text;
@@ -153,7 +155,7 @@ int roseta_parse_size(const char *text, unsigned long long *bytes)
     return 0;
 }
 
-int roseta_parse_age(const char *text, time_t now, time_t *modified_after)
+int rosetta_parse_age(const char *text, time_t now, time_t *modified_after)
 {
     if (text == NULL || modified_after == NULL) return -1;
     const char *cursor = text;
@@ -180,7 +182,7 @@ int roseta_parse_age(const char *text, time_t now, time_t *modified_after)
     return 0;
 }
 
-int roseta_levenshtein(const char *left, const char *right)
+int rosetta_levenshtein(const char *left, const char *right)
 {
     size_t left_length = strlen(left), right_length = strlen(right);
     int *previous = malloc((right_length + 1) * sizeof(*previous));
@@ -219,13 +221,13 @@ static void normalize(const char *input, char *output, size_t capacity)
     output[used] = '\0';
 }
 
-static void set_command(RosetaIntent *intent, const char *command, const char *phase)
+static void set_command(RosettaIntent *intent, const char *command, const char *phase)
 {
     intent->command = command;
     intent->unavailable_phase = phase;
 }
 
-static void set_argument(RosetaIntent *intent, const char *text)
+static void set_argument(RosettaIntent *intent, const char *text)
 {
     while (isspace((unsigned char)*text)) text++;
     size_t length = strlen(text);
@@ -273,7 +275,7 @@ static unsigned int word_number(const char *word)
     return UINT_MAX;
 }
 
-static int parse_tree_tail(const char *tail, RosetaIntent *intent)
+static int parse_tree_tail(const char *tail, RosettaIntent *intent)
 {
     char copy[256];
     size_t length = strlen(tail);
@@ -309,17 +311,17 @@ static int parse_tree_tail(const char *tail, RosetaIntent *intent)
     return 1;
 }
 
-static int parse_file_query(const char *tail, int larger, RosetaIntent *intent)
+static int parse_file_query(const char *tail, int larger, RosettaIntent *intent)
 {
     unsigned long long bytes;
-    if (roseta_parse_size(tail, &bytes) != 0) return 0;
+    if (rosetta_parse_size(tail, &bytes) != 0) return 0;
     if (larger) { intent->find.has_larger_than = 1; intent->find.larger_than = bytes; }
     else { intent->find.has_smaller_than = 1; intent->find.smaller_than = bytes; }
     set_command(intent, "find", NULL);
     return 1;
 }
 
-int roseta_parse_plain_english(const char *text, RosetaIntent *intent)
+int rosetta_parse_plain_english(const char *text, RosettaIntent *intent)
 {
     if (text == NULL || intent == NULL) return 0;
     memset(intent, 0, sizeof(*intent));
@@ -342,13 +344,13 @@ int roseta_parse_plain_english(const char *text, RosetaIntent *intent)
         return 1;
     }
     if (strcmp(normalized, "show me files i changed today") == 0) {
-        if (roseta_parse_age("1d", time(NULL), &intent->find.modified_after) != 0) return 0;
+        if (rosetta_parse_age("1d", time(NULL), &intent->find.modified_after) != 0) return 0;
         intent->find.has_modified_after = 1;
         set_command(intent, "find", NULL);
         return 1;
     }
     if (strcmp(normalized, "show files i changed this week") == 0) {
-        if (roseta_parse_age("7d", time(NULL), &intent->find.modified_after) != 0) return 0;
+        if (rosetta_parse_age("7d", time(NULL), &intent->find.modified_after) != 0) return 0;
         intent->find.has_modified_after = 1;
         set_command(intent, "find", NULL);
         return 1;
@@ -391,7 +393,7 @@ int roseta_parse_plain_english(const char *text, RosetaIntent *intent)
     return 0;
 }
 
-const char *roseta_fuzzy_command_name(const char *word)
+const char *rosetta_fuzzy_command_name(const char *word)
 {
     if (word == NULL || *word == '\0') return NULL;
     size_t length = strlen(word);
@@ -399,7 +401,7 @@ const char *roseta_fuzzy_command_name(const char *word)
     const char *best = NULL;
     int best_distance = allowed + 1;
     for (size_t i = 0; i < sizeof(command_names) / sizeof(command_names[0]); ++i) {
-        int distance = roseta_levenshtein(word, command_names[i]);
+        int distance = rosetta_levenshtein(word, command_names[i]);
         if (distance < best_distance) { best_distance = distance; best = command_names[i]; }
     }
     return best;
@@ -415,13 +417,13 @@ static const char *fuzzy_keyword(const char *text)
     for (char *word = strtok_r(copy, " ", &save); word != NULL; word = strtok_r(NULL, " ", &save)) {
         for (size_t i = 0; i < sizeof(keywords) / sizeof(keywords[0]); ++i) {
             if (strcmp(word, keywords[i].word) == 0) return keywords[i].command;
-            if (strlen(word) >= 4 && roseta_levenshtein(word, keywords[i].word) <= 1) return keywords[i].command;
+            if (strlen(word) >= 4 && rosetta_levenshtein(word, keywords[i].word) <= 1) return keywords[i].command;
         }
     }
     return NULL;
 }
 
-const char *roseta_fuzzy_phrase(const char *text)
+const char *rosetta_fuzzy_phrase(const char *text)
 {
     if (text == NULL) return NULL;
     char normalized[2048];
@@ -431,14 +433,14 @@ const char *roseta_fuzzy_phrase(const char *text)
     /*
      * Match the whole phrase, never a single word. Matching one word at a time
      * turned "blorp the widget" into "tree" (the -> tree, distance 2). A typo
-     * in the command position is already handled by roseta_fuzzy_command_name.
+     * in the command position is already handled by rosetta_fuzzy_command_name.
      */
     size_t length = strlen(normalized);
     int limit = length <= 8 ? 2 : (length <= 16 ? 4 : 5);
     const char *best = NULL;
     int best_distance = limit + 1;
     for (size_t i = 0; i < sizeof(synonyms) / sizeof(synonyms[0]); ++i) {
-        int distance = roseta_levenshtein(normalized, synonyms[i].phrase);
+        int distance = rosetta_levenshtein(normalized, synonyms[i].phrase);
         if (distance < best_distance) { best_distance = distance; best = synonyms[i].command; }
     }
     if (best != NULL) return best;

@@ -6,8 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char magic[] = "ROSETARLE1\n";
-#define MAGIC_LENGTH 11
+static const char magic[] = "ROSETTARLE1\n";
+#define MAGIC_LENGTH 12
 #define HEADER_LENGTH (MAGIC_LENGTH + 8)
 #define MAX_RUN 255
 
@@ -33,7 +33,7 @@ static int pack_copy(const unsigned char *data, size_t length, unsigned char **o
     return 0;
 }
 
-int roseta_pack(const unsigned char *data, size_t length, unsigned char **out, size_t *out_length)
+int rosetta_pack(const unsigned char *data, size_t length, unsigned char **out, size_t *out_length)
 {
     if (out == NULL || out_length == NULL || (data == NULL && length != 0)) return -1;
     size_t runs = 0;
@@ -64,7 +64,7 @@ int roseta_pack(const unsigned char *data, size_t length, unsigned char **out, s
     return 0;
 }
 
-int roseta_unpack(const unsigned char *data, size_t length, unsigned char **out, size_t *out_length)
+int rosetta_unpack(const unsigned char *data, size_t length, unsigned char **out, size_t *out_length)
 {
     if (out == NULL || out_length == NULL || (data == NULL && length != 0)) return -1;
     if (length < HEADER_LENGTH || memcmp(data, magic, MAGIC_LENGTH) != 0)

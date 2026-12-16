@@ -5,17 +5,18 @@ import shutil
 import subprocess
 import tempfile
 
-ROSETA = pathlib.Path(__file__).resolve().parents[2] / "roseta"
+ROSETTA = pathlib.Path(__file__).resolve().parents[2] / "rosetta"
 
 
 def run(cwd, *args, expected=0):
-    result = subprocess.run([str(ROSETA), *args], cwd=cwd, text=True, capture_output=True)
+    result = subprocess.run([str(ROSETTA), *args], cwd=cwd, text=True, capture_output=True)
     if result.returncode != expected:
         raise AssertionError(f"{args}: expected {expected}, got {result.returncode}\n{result.stdout}\n{result.stderr}")
     return result
 
 
 def strip_ansi(text):
+    text = re.sub(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)", "", text)
     return re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", text)
 
 
@@ -24,7 +25,7 @@ def interactive(cwd, lines):
     if script is None:
         return None
     result = subprocess.run(
-        [script, "-qec", str(ROSETA), "/dev/null"],
+        [script, "-qec", str(ROSETTA), "/dev/null"],
         cwd=cwd,
         input="\n".join(lines) + "\n",
         text=True,
@@ -34,18 +35,18 @@ def interactive(cwd, lines):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="roseta-phase2-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="rosetta-phase2-") as temporary:
         base = pathlib.Path(temporary)
 
         help_output = run(base, "help").stdout
         for command in ["init", "add", "remove", "commit", "log", "tree", "status", "find"]:
-            assert f"roseta {command}" in help_output, command
+            assert f"rosetta {command}" in help_output, command
         assert "Example:" in help_output
         assert "status" in run(base, "help", "status").stdout
 
         assert "ready to save versions" in run(base, "make a new project called shop").stdout
         root = base / "shop"
-        assert (root / ".roseta").is_dir()
+        assert (root / ".rosetta").is_dir()
 
         big = root / "big.bin"
         big.write_bytes(b"\0" * 2_000_000)
@@ -100,13 +101,13 @@ def main():
         assert "[committed]" not in status
         assert "[staged] small.txt" in run(root, "tree", "--status").stdout
 
-        index_before = (root / ".roseta" / "index").read_bytes()
-        head_before = (root / ".roseta" / "refs" / "HEAD").read_bytes()
+        index_before = (root / ".rosetta" / "index").read_bytes()
+        head_before = (root / ".rosetta" / "refs" / "HEAD").read_bytes()
         for arguments in [("commit", "--dry-run", "-m", "preview"), ("commit", "-m", "preview", "--dry-run")]:
             preview = run(root, *arguments).stdout
             assert "Dry run:" in preview and "No changes were saved" in preview
-            assert (root / ".roseta" / "index").read_bytes() == index_before
-            assert (root / ".roseta" / "refs" / "HEAD").read_bytes() == head_before
+            assert (root / ".rosetta" / "index").read_bytes() == index_before
+            assert (root / ".rosetta" / "refs" / "HEAD").read_bytes() == head_before
 
         assert "saved as a snapshot" in run(root, "save my work with the note first login").stdout
         assert "first login" in run(root, "log").stdout
@@ -158,14 +159,14 @@ def main():
         output = interactive(
             root,
             [
-                "add a.txt",
-                'commit -m "first draft"',
-                "show my history",
-                "add b.txt",
-                "comit my stuff",
+                "rosetta add a.txt",
+                'rosetta commit -m "first draft"',
+                'rosetta "show my history"',
+                "rosetta add b.txt",
+                "rosetta comit my stuff",
                 "y",
                 "second draft",
-                "show me files greater than 1 MB",
+                'rosetta "show me files greater than 1 MB"',
                 "quit",
             ],
         )
@@ -174,9 +175,9 @@ def main():
             assert "Committed as" in output
             assert "second draft" in output
             assert "[untracked] big.bin" in output
-            history = (root / ".roseta" / "history").read_text(encoding="utf-8")
-            assert 'commit -m "first draft"' in history
-            assert "comit my stuff" in history
+            history = (root / ".rosetta" / "history").read_text(encoding="utf-8")
+            assert 'rosetta commit -m "first draft"' in history
+            assert "rosetta comit my stuff" in history
 
     print("Phase 2 integration tests passed")
 

@@ -1,33 +1,33 @@
-#ifndef ROSETA_CLI_PARSER_H
-#define ROSETA_CLI_PARSER_H
+#ifndef ROSETTA_CLI_PARSER_H
+#define ROSETTA_CLI_PARSER_H
 
 #include <stddef.h>
 #include <time.h>
 
 #include "../core/repository.h"
 
-#define ROSETA_INTENT_ARGUMENT 512
+#define ROSETTA_INTENT_ARGUMENT 512
 
 typedef struct {
     const char *command;
-    char argument[ROSETA_INTENT_ARGUMENT];
+    char argument[ROSETTA_INTENT_ARGUMENT];
     int has_argument;
-    RosetaFindOptions find;
+    RosettaFindOptions find;
     unsigned int depth;
     int has_depth;
     int show_size;
     size_t limit;
     int has_limit;
     const char *unavailable_phase;
-} RosetaIntent;
+} RosettaIntent;
 
-int roseta_parse_size(const char *text, unsigned long long *bytes);
-int roseta_parse_age(const char *text, time_t now, time_t *modified_after);
-int roseta_parse_plain_english(const char *text, RosetaIntent *intent);
-int roseta_levenshtein(const char *left, const char *right);
-const char *roseta_fuzzy_command_name(const char *word);
-const char *roseta_fuzzy_phrase(const char *text);
-const char *roseta_reserved_phase(const char *name);
-void roseta_parser_cleanup(void);
+int rosetta_parse_size(const char *text, unsigned long long *bytes);
+int rosetta_parse_age(const char *text, time_t now, time_t *modified_after);
+int rosetta_parse_plain_english(const char *text, RosettaIntent *intent);
+int rosetta_levenshtein(const char *left, const char *right);
+const char *rosetta_fuzzy_command_name(const char *word);
+const char *rosetta_fuzzy_phrase(const char *text);
+const char *rosetta_reserved_phase(const char *name);
+void rosetta_parser_cleanup(void);
 
 #endif

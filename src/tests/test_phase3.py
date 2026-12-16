@@ -6,11 +6,11 @@ import subprocess
 import tempfile
 import time
 
-ROSETA = pathlib.Path(__file__).resolve().parents[2] / "roseta"
+ROSETTA = pathlib.Path(__file__).resolve().parents[2] / "rosetta"
 
 
 def run(cwd, *args, expected=0, env=None):
-    result = subprocess.run([str(ROSETA), *args], cwd=cwd, text=True, capture_output=True, env=env)
+    result = subprocess.run([str(ROSETTA), *args], cwd=cwd, text=True, capture_output=True, env=env)
     if result.returncode != expected:
         raise AssertionError(f"{args}: expected {expected}, got {result.returncode}\n{result.stdout}\n{result.stderr}")
     return result
@@ -28,7 +28,7 @@ def wait_for_jobs(root, count, timeout=10.0):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="roseta-phase3-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="rosetta-phase3-") as temporary:
         base = pathlib.Path(temporary)
         run(base, "init")
         root = base
@@ -75,15 +75,15 @@ def main():
         assert history.index("job two") < history.index("job one"), "newest job commits first in log"
 
         # F3.1 lock: a held lock makes commit wait, then give up without writing.
-        head_before = (root / ".roseta" / "refs" / "HEAD").read_text(encoding="utf-8")
+        head_before = (root / ".rosetta" / "refs" / "HEAD").read_text(encoding="utf-8")
         (root / "a.txt").write_text("locked change\n", encoding="utf-8")
         run(root, "add", "a.txt")
-        with open(root / ".roseta" / "lock", "w", encoding="utf-8") as lock_file:
+        with open(root / ".rosetta" / "lock", "w", encoding="utf-8") as lock_file:
             fcntl.flock(lock_file, fcntl.LOCK_EX)
-            environment = dict(os.environ, ROSETA_LOCK_TIMEOUT_MS="150")
+            environment = dict(os.environ, ROSETTA_LOCK_TIMEOUT_MS="150")
             blocked = run(root, "commit", "-m", "should not happen", expected=1, env=environment)
             assert "Could not create commit" in blocked.stderr
-            assert (root / ".roseta" / "refs" / "HEAD").read_text(encoding="utf-8") == head_before
+            assert (root / ".rosetta" / "refs" / "HEAD").read_text(encoding="utf-8") == head_before
         # The lock is released when the file closes above.
         assert "should not happen" not in run(root, "log").stdout
 
@@ -91,7 +91,7 @@ def main():
         (root / "c.txt").write_text("checksum\n", encoding="utf-8")
         run(root, "add", "c.txt")
         digest = hashlib.sha256(b"checksum\n").hexdigest()
-        victim = root / ".roseta" / "objects" / digest
+        victim = root / ".rosetta" / "objects" / digest
         victim.chmod(0o600)
         victim.write_bytes(b"corrupted")
         corrupted = run(root, "add", "c.txt", expected=1)

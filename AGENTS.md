@@ -1,4 +1,4 @@
-# Roseta
+# Rosetta
 
 Mini Git-style VCS in C11 for an OS lab. CLI first, optional TypeScript GUI.
 

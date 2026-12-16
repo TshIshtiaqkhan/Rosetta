@@ -26,7 +26,7 @@ static uint32_t rotate_right(uint32_t value, unsigned int count)
     return (value >> count) | (value << (32U - count));
 }
 
-static void transform(RosetaSha256 *ctx, const unsigned char block[64])
+static void transform(RosettaSha256 *ctx, const unsigned char block[64])
 {
     uint32_t words[64];
     uint32_t a, b, c, d, e, f, g, h;
@@ -62,7 +62,7 @@ static void transform(RosetaSha256 *ctx, const unsigned char block[64])
     ctx->state[4] += e; ctx->state[5] += f; ctx->state[6] += g; ctx->state[7] += h;
 }
 
-void roseta_sha256_init(RosetaSha256 *ctx)
+void rosetta_sha256_init(RosettaSha256 *ctx)
 {
     static const uint32_t initial[8] = {
         0x6a09e667U, 0xbb67ae85U, 0x3c6ef372U, 0xa54ff53aU,
@@ -73,7 +73,7 @@ void roseta_sha256_init(RosetaSha256 *ctx)
     ctx->block_length = 0;
 }
 
-void roseta_sha256_update(RosetaSha256 *ctx, const void *data, size_t length)
+void rosetta_sha256_update(RosettaSha256 *ctx, const void *data, size_t length)
 {
     const unsigned char *bytes = data;
     for (size_t i = 0; i < length; ++i) {
@@ -86,7 +86,7 @@ void roseta_sha256_update(RosetaSha256 *ctx, const void *data, size_t length)
     }
 }
 
-void roseta_sha256_final(RosetaSha256 *ctx, unsigned char digest[32])
+void rosetta_sha256_final(RosettaSha256 *ctx, unsigned char digest[32])
 {
     uint64_t original_bits = ctx->bit_count;
     ctx->block[ctx->block_length++] = 0x80;
@@ -109,7 +109,7 @@ void roseta_sha256_final(RosetaSha256 *ctx, unsigned char digest[32])
     memset(ctx, 0, sizeof(*ctx));
 }
 
-void roseta_sha256_hex(const unsigned char digest[32], char hex[65])
+void rosetta_sha256_hex(const unsigned char digest[32], char hex[65])
 {
     static const char digits[] = "0123456789abcdef";
     for (size_t i = 0; i < 32; ++i) {

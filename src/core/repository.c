@@ -187,14 +187,14 @@ static int join_path(char *result, size_t capacity, const char *left, const char
     return count >= 0 && (size_t)count < capacity ? 0 : -1;
 }
 
-int roseta_find_root(char *root, size_t capacity)
+int rosetta_find_root(char *root, size_t capacity)
 {
     char current[PATH_MAX];
     if (getcwd(current, sizeof(current)) == NULL) return -1;
     for (;;) {
         char metadata[PATH_MAX];
         struct stat status;
-        if (join_path(metadata, sizeof(metadata), current, ".roseta") == 0 &&
+        if (join_path(metadata, sizeof(metadata), current, ".rosetta") == 0 &&
             stat(metadata, &status) == 0 && S_ISDIR(status.st_mode)) {
             size_t length = strlen(current);
             if (length + 1 > capacity) return -1;
@@ -208,7 +208,7 @@ int roseta_find_root(char *root, size_t capacity)
     if (strcmp(current, "/") == 0) {
         char metadata[PATH_MAX];
         struct stat status;
-        if (join_path(metadata, sizeof(metadata), current, ".roseta") == 0 &&
+        if (join_path(metadata, sizeof(metadata), current, ".rosetta") == 0 &&
             stat(metadata, &status) == 0 && S_ISDIR(status.st_mode)) {
             if (capacity < 2) return -1;
             strcpy(root, "/");
@@ -218,7 +218,7 @@ int roseta_find_root(char *root, size_t capacity)
     return -1;
 }
 
-int roseta_init(const char *path)
+int rosetta_init(const char *path)
 {
     char absolute[PATH_MAX];
     if (path == NULL || path[0] == '\0') return -1;
@@ -228,7 +228,7 @@ int roseta_init(const char *path)
     struct stat status;
     if (stat(absolute, &status) != 0 || !S_ISDIR(status.st_mode)) return -1;
     char metadata[PATH_MAX], objects[PATH_MAX], commits[PATH_MAX], refs[PATH_MAX], head[PATH_MAX], index[PATH_MAX];
-    if (join_path(metadata, sizeof(metadata), absolute, ".roseta") != 0 || make_directory(metadata) != 0 ||
+    if (join_path(metadata, sizeof(metadata), absolute, ".rosetta") != 0 || make_directory(metadata) != 0 ||
         join_path(objects, sizeof(objects), metadata, "objects") != 0 || make_directory(objects) != 0 ||
         join_path(commits, sizeof(commits), metadata, "commits") != 0 || make_directory(commits) != 0 ||
         join_path(refs, sizeof(refs), metadata, "refs") != 0 || make_directory(refs) != 0 ||
@@ -239,11 +239,11 @@ int roseta_init(const char *path)
     if (join_path(config_file, sizeof(config_file), metadata, "config") != 0) return -1;
     if (access(config_file, F_OK) != 0) {
         char author[128];
-        roseta_config_author(absolute, author, sizeof(author));
-        if (roseta_config_set(absolute, "author", author) != 0 ||
-            roseta_config_set_owner(absolute, getuid()) != 0) return -1;
+        rosetta_config_author(absolute, author, sizeof(author));
+        if (rosetta_config_set(absolute, "author", author) != 0 ||
+            rosetta_config_set_owner(absolute, getuid()) != 0) return -1;
     }
-    printf("Initialized Roseta repository in %s\n", metadata);
+    printf("Initialized Rosetta repository in %s\n", metadata);
     return 0;
 }
 
@@ -256,7 +256,7 @@ static int safe_relative_path(const char *path)
             size_t length = (size_t)(p - segment);
             if (length == 0 || (length == 1 && segment[0] == '.') ||
                 (length == 2 && segment[0] == '.' && segment[1] == '.')) return 0;
-            if (segment == path && length == 7 && strncmp(segment, ".roseta", 7) == 0) return 0;
+            if (segment == path && length == 8 && strncmp(segment, ".rosetta", 8) == 0) return 0;
             if (*p == '\0') break;
             segment = p + 1;
         }
@@ -268,28 +268,28 @@ static int hash_file(const char *path, char hash[65])
 {
     FILE *file = fopen(path, "rb");
     if (file == NULL) return -1;
-    RosetaSha256 context;
-    roseta_sha256_init(&context);
+    RosettaSha256 context;
+    rosetta_sha256_init(&context);
     unsigned char buffer[8192];
     size_t count;
-    while ((count = fread(buffer, 1, sizeof(buffer), file)) > 0) roseta_sha256_update(&context, buffer, count);
+    while ((count = fread(buffer, 1, sizeof(buffer), file)) > 0) rosetta_sha256_update(&context, buffer, count);
     int failed = ferror(file);
     if (fclose(file) != 0) failed = 1;
     if (failed) return -1;
     unsigned char digest[32];
-    roseta_sha256_final(&context, digest);
-    roseta_sha256_hex(digest, hash);
+    rosetta_sha256_final(&context, digest);
+    rosetta_sha256_hex(digest, hash);
     return 0;
 }
 
 static int object_path(const char *root, const char *hash, char *path, size_t capacity)
 {
     char relative[96];
-    int count = snprintf(relative, sizeof(relative), ".roseta/objects/%s", hash);
+    int count = snprintf(relative, sizeof(relative), ".rosetta/objects/%s", hash);
     return count >= 0 && (size_t)count < sizeof(relative) ? join_path(path, capacity, root, relative) : -1;
 }
 
-int roseta_read_object(const char *root, const char *hash, unsigned char **data, size_t *length)
+int rosetta_read_object(const char *root, const char *hash, unsigned char **data, size_t *length)
 {
     if (root == NULL || !valid_hash(hash) || data == NULL || length == NULL) return -1;
     char path[PATH_MAX];
@@ -333,48 +333,48 @@ int roseta_read_object(const char *root, const char *hash, unsigned char **data,
     }
     unsigned char *contents = NULL;
     size_t content_length = 0;
-    int result = roseta_unpack(raw, file_size, &contents, &content_length);
+    int result = rosetta_unpack(raw, file_size, &contents, &content_length);
     if (mapped) (void)munmap(raw, file_size); else free(raw);
     if (result != 0) return -1;
     unsigned char digest[32];
     char actual_hash[65];
-    RosetaSha256 context;
-    roseta_sha256_init(&context);
-    roseta_sha256_update(&context, contents, content_length);
-    roseta_sha256_final(&context, digest);
-    roseta_sha256_hex(digest, actual_hash);
+    RosettaSha256 context;
+    rosetta_sha256_init(&context);
+    rosetta_sha256_update(&context, contents, content_length);
+    rosetta_sha256_final(&context, digest);
+    rosetta_sha256_hex(digest, actual_hash);
     if (strcmp(actual_hash, hash) != 0) { free(contents); return -1; }
     *data = contents;
     *length = content_length;
     return 0;
 }
 
-static int store_object(const char *root, const char *source, char hash[65], const RosetaHashTable *batch_objects)
+static int store_object(const char *root, const char *source, char hash[65], const RosettaHashTable *batch_objects)
 {
     char *file_data;
     size_t file_length;
     if (read_file(source, &file_data, &file_length) != 0) return -1;
     unsigned char digest[32];
-    RosetaSha256 context;
-    roseta_sha256_init(&context);
-    roseta_sha256_update(&context, file_data, file_length);
-    roseta_sha256_final(&context, digest);
-    roseta_sha256_hex(digest, hash);
+    RosettaSha256 context;
+    rosetta_sha256_init(&context);
+    rosetta_sha256_update(&context, file_data, file_length);
+    rosetta_sha256_final(&context, digest);
+    rosetta_sha256_hex(digest, hash);
 
-    if (roseta_hash_table_contains(batch_objects, hash)) {
+    if (rosetta_hash_table_contains(batch_objects, hash)) {
         free(file_data);
         return 0;
     }
     unsigned char *packed = NULL;
     size_t packed_length = 0;
-    if (roseta_pack((const unsigned char *)file_data, file_length, &packed, &packed_length) != 0) {
+    if (rosetta_pack((const unsigned char *)file_data, file_length, &packed, &packed_length) != 0) {
         free(file_data);
         return -1;
     }
     free(file_data);
 
     char temporary[PATH_MAX];
-    int count = snprintf(temporary, sizeof(temporary), "%s/.roseta/objects/.tmp.XXXXXX", root);
+    int count = snprintf(temporary, sizeof(temporary), "%s/.rosetta/objects/.tmp.XXXXXX", root);
     if (count < 0 || (size_t)count >= sizeof(temporary)) { free(packed); return -1; }
     int output = mkstemp(temporary);
     if (output < 0) { free(packed); return -1; }
@@ -393,7 +393,7 @@ static int store_object(const char *root, const char *source, char hash[65], con
         if (saved_errno != EEXIST) return -1;
         unsigned char *existing;
         size_t existing_length;
-        if (roseta_read_object(root, hash, &existing, &existing_length) != 0) return -1;
+        if (rosetta_read_object(root, hash, &existing, &existing_length) != 0) return -1;
         free(existing);
         return 0;
     }
@@ -401,14 +401,14 @@ static int store_object(const char *root, const char *source, char hash[65], con
     return 0;
 }
 
-static size_t entry_index(const RosetaEntries *entries, const char *path)
+static size_t entry_index(const RosettaEntries *entries, const char *path)
 {
     for (size_t i = 0; i < entries->count; ++i)
         if (strcmp(entries->items[i].path, path) == 0) return i;
     return entries->count;
 }
 
-static int entries_set(RosetaEntries *entries, const char *path, const char *hash)
+static int entries_set(RosettaEntries *entries, const char *path, const char *hash)
 {
     size_t index = entry_index(entries, path);
     if (index < entries->count) {
@@ -417,7 +417,7 @@ static int entries_set(RosetaEntries *entries, const char *path, const char *has
         return 0;
     }
     if (entries->count >= 100000) return -1;
-    RosetaEntry *items = realloc(entries->items, (entries->count + 1) * sizeof(*items));
+    RosettaEntry *items = realloc(entries->items, (entries->count + 1) * sizeof(*items));
     if (items == NULL) return -1;
     entries->items = items;
     items[entries->count].path = strdup(path);
@@ -428,12 +428,12 @@ static int entries_set(RosetaEntries *entries, const char *path, const char *has
     return 0;
 }
 
-static int entries_mark_deleted(RosetaEntries *entries, const char *path)
+static int entries_mark_deleted(RosettaEntries *entries, const char *path)
 {
     size_t index = entry_index(entries, path);
     if (index == entries->count) {
         if (entries->count >= 100000) return -1;
-        RosetaEntry *items = realloc(entries->items, (entries->count + 1) * sizeof(*items));
+        RosettaEntry *items = realloc(entries->items, (entries->count + 1) * sizeof(*items));
         if (items == NULL) return -1;
         entries->items = items;
         index = entries->count++;
@@ -445,7 +445,7 @@ static int entries_mark_deleted(RosetaEntries *entries, const char *path)
     return 0;
 }
 
-static void entries_remove_at(RosetaEntries *entries, size_t index)
+static void entries_remove_at(RosettaEntries *entries, size_t index)
 {
     free(entries->items[index].path);
     if (index + 1 < entries->count)
@@ -453,23 +453,23 @@ static void entries_remove_at(RosetaEntries *entries, size_t index)
     entries->count--;
 }
 
-static void entries_remove_path(RosetaEntries *entries, const char *path)
+static void entries_remove_path(RosettaEntries *entries, const char *path)
 {
     size_t index = entry_index(entries, path);
     if (index < entries->count) entries_remove_at(entries, index);
 }
 
-static int entries_apply_queue(RosetaEntries *destination, const RosetaStageQueue *queue)
+static int entries_apply_queue(RosettaEntries *destination, const RosettaStageQueue *queue)
 {
     for (size_t i = 0; i < queue->count; ++i) {
-        const RosetaEntry *entry = roseta_stage_queue_at_const(queue, i);
+        const RosettaEntry *entry = rosetta_stage_queue_at_const(queue, i);
         if (entry->deleted) entries_remove_path(destination, entry->path);
         else if (entries_set(destination, entry->path, entry->hash) != 0) return -1;
     }
     return 0;
 }
 
-void roseta_entries_free(RosetaEntries *entries)
+void rosetta_entries_free(RosettaEntries *entries)
 {
     for (size_t i = 0; i < entries->count; ++i) free(entries->items[i].path);
     free(entries->items);
@@ -477,7 +477,7 @@ void roseta_entries_free(RosetaEntries *entries)
     entries->count = 0;
 }
 
-static int serialize_entries(const RosetaEntries *entries, Buffer *buffer)
+static int serialize_entries(const RosettaEntries *entries, Buffer *buffer)
 {
     for (size_t i = 0; i < entries->count; ++i) {
         if (entries->items[i].deleted) {
@@ -489,7 +489,7 @@ static int serialize_entries(const RosetaEntries *entries, Buffer *buffer)
     return 0;
 }
 
-int roseta_load_entries(const char *path, RosetaEntries *entries)
+int rosetta_load_entries(const char *path, RosettaEntries *entries)
 {
     memset(entries, 0, sizeof(*entries));
     char *data;
@@ -502,26 +502,26 @@ int roseta_load_entries(const char *path, RosetaEntries *entries)
     char *end = data + length;
     while (line < end) {
         char *newline = memchr(line, '\n', (size_t)(end - line));
-        if (newline == NULL) { free(data); roseta_entries_free(entries); return -1; }
+        if (newline == NULL) { free(data); rosetta_entries_free(entries); return -1; }
         *newline = '\0';
         if (*line != '\0') {
             if (strncmp(line, "delete ", 7) == 0) {
                 char *decoded = NULL;
                 if (from_hex(line + 7, &decoded) != 0 || !safe_relative_path(decoded) || entries_mark_deleted(entries, decoded) != 0) {
-                    free(decoded); free(data); roseta_entries_free(entries); return -1;
+                    free(decoded); free(data); rosetta_entries_free(entries); return -1;
                 }
                 free(decoded);
             } else if (strncmp(line, "entry ", 6) == 0) {
                 char *separator = strrchr(line + 6, ' ');
-                if (separator == NULL || !valid_hash(separator + 1)) { free(data); roseta_entries_free(entries); return -1; }
+                if (separator == NULL || !valid_hash(separator + 1)) { free(data); rosetta_entries_free(entries); return -1; }
                 *separator = '\0';
                 char *decoded = NULL;
                 if (from_hex(line + 6, &decoded) != 0 || !safe_relative_path(decoded) ||
                     entries_set(entries, decoded, separator + 1) != 0) {
-                    free(decoded); free(data); roseta_entries_free(entries); return -1;
+                    free(decoded); free(data); rosetta_entries_free(entries); return -1;
                 }
                 free(decoded);
-            } else { free(data); roseta_entries_free(entries); return -1; }
+            } else { free(data); rosetta_entries_free(entries); return -1; }
         }
         line = newline + 1;
     }
@@ -534,48 +534,48 @@ static int metadata_path(const char *root, const char *relative, char *path, siz
     return join_path(path, capacity, root, relative);
 }
 
-static int write_index(const char *root, const RosetaEntries *entries);
+static int write_index(const char *root, const RosettaEntries *entries);
 
-static int load_stage_queue(const char *path, RosetaStageQueue *queue)
+static int load_stage_queue(const char *path, RosettaStageQueue *queue)
 {
-    roseta_stage_queue_init(queue);
-    RosetaEntries entries;
-    if (roseta_load_entries(path, &entries) != 0) return -1;
+    rosetta_stage_queue_init(queue);
+    RosettaEntries entries;
+    if (rosetta_load_entries(path, &entries) != 0) return -1;
     for (size_t i = 0; i < entries.count; ++i) {
         int result = entries.items[i].deleted
-                         ? roseta_stage_queue_delete(queue, entries.items[i].path)
-                         : roseta_stage_queue_set(queue, entries.items[i].path, entries.items[i].hash);
+                         ? rosetta_stage_queue_delete(queue, entries.items[i].path)
+                         : rosetta_stage_queue_set(queue, entries.items[i].path, entries.items[i].hash);
         if (result != 0) {
-            roseta_entries_free(&entries);
-            roseta_stage_queue_free(queue);
+            rosetta_entries_free(&entries);
+            rosetta_stage_queue_free(queue);
             return -1;
         }
     }
-    roseta_entries_free(&entries);
+    rosetta_entries_free(&entries);
     return 0;
 }
 
-static int write_stage_queue(const char *root, const RosetaStageQueue *queue)
+static int write_stage_queue(const char *root, const RosettaStageQueue *queue)
 {
-    RosetaEntries entries = {0};
+    RosettaEntries entries = {0};
     for (size_t i = 0; i < queue->count; ++i) {
-        const RosetaEntry *entry = roseta_stage_queue_at_const(queue, i);
+        const RosettaEntry *entry = rosetta_stage_queue_at_const(queue, i);
         if (entry->deleted) {
-            if (entries_mark_deleted(&entries, entry->path) != 0) { roseta_entries_free(&entries); return -1; }
+            if (entries_mark_deleted(&entries, entry->path) != 0) { rosetta_entries_free(&entries); return -1; }
         } else if (entries_set(&entries, entry->path, entry->hash) != 0) {
-            roseta_entries_free(&entries);
+            rosetta_entries_free(&entries);
             return -1;
         }
     }
     int result = write_index(root, &entries);
-    roseta_entries_free(&entries);
+    rosetta_entries_free(&entries);
     return result;
 }
 
-static int write_index(const char *root, const RosetaEntries *entries)
+static int write_index(const char *root, const RosettaEntries *entries)
 {
     char index_path[PATH_MAX];
-    if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0) return -1;
+    if (metadata_path(root, ".rosetta/index", index_path, sizeof(index_path)) != 0) return -1;
     Buffer serialized = {0};
     int result = serialize_entries(entries, &serialized);
     if (result == 0) result = atomic_write(index_path, serialized.data == NULL ? "" : serialized.data, serialized.length);
@@ -583,47 +583,47 @@ static int write_index(const char *root, const RosetaEntries *entries)
     return result;
 }
 
-int roseta_has_staged(const char *root)
+int rosetta_has_staged(const char *root)
 {
     char index_path[PATH_MAX];
-    RosetaStageQueue staged;
-    roseta_stage_queue_init(&staged);
-    if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0 ||
+    RosettaStageQueue staged;
+    rosetta_stage_queue_init(&staged);
+    if (metadata_path(root, ".rosetta/index", index_path, sizeof(index_path)) != 0 ||
         load_stage_queue(index_path, &staged) != 0) {
-        roseta_stage_queue_free(&staged);
+        rosetta_stage_queue_free(&staged);
         return -1;
     }
     int result = staged.count > 0;
-    roseta_stage_queue_free(&staged);
+    rosetta_stage_queue_free(&staged);
     return result;
 }
 
-int roseta_add(const char *root, const char *path)
+int rosetta_add(const char *root, const char *path)
 {
     const char *paths[] = {path};
-    return roseta_add_many(root, paths, 1);
+    return rosetta_add_many(root, paths, 1);
 }
 
-int roseta_add_many(const char *root, const char *const paths[], size_t count)
+int rosetta_add_many(const char *root, const char *const paths[], size_t count)
 {
-    RosetaHashTable objects;
-    roseta_hash_table_init(&objects);
+    RosettaHashTable objects;
+    rosetta_hash_table_init(&objects);
     char index_path[PATH_MAX];
-    if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0) return -1;
-    RosetaLock lock;
-    if (roseta_lock_acquire(root, &lock) != 0) { roseta_hash_table_free(&objects); return -1; }
+    if (metadata_path(root, ".rosetta/index", index_path, sizeof(index_path)) != 0) return -1;
+    RosettaLock lock;
+    if (rosetta_lock_acquire(root, &lock) != 0) { rosetta_hash_table_free(&objects); return -1; }
     char *saved_index = NULL;
     size_t saved_length = 0;
     if (read_file(index_path, &saved_index, &saved_length) != 0) {
-        roseta_lock_release(&lock);
-        roseta_hash_table_free(&objects);
+        rosetta_lock_release(&lock);
+        rosetta_hash_table_free(&objects);
         return -1;
     }
-    RosetaStageQueue queue;
+    RosettaStageQueue queue;
     if (load_stage_queue(index_path, &queue) != 0) {
         free(saved_index);
-        roseta_lock_release(&lock);
-        roseta_hash_table_free(&objects);
+        rosetta_lock_release(&lock);
+        rosetta_hash_table_free(&objects);
         return -1;
     }
     for (size_t i = 0; i < count; ++i) {
@@ -638,8 +638,8 @@ int roseta_add_many(const char *root, const char *const paths[], size_t count)
             strncmp(real_source, real_root, strlen(real_root)) != 0 ||
             (real_source[strlen(real_root)] != '/' && real_source[strlen(real_root)] != '\0')) goto add_error;
         char hash[65];
-        if (store_object(root, source, hash, &objects) != 0 || roseta_hash_table_insert(&objects, hash) != 0) goto add_error;
-        if (roseta_stage_queue_set(&queue, path, hash) != 0) goto add_error;
+        if (store_object(root, source, hash, &objects) != 0 || rosetta_hash_table_insert(&objects, hash) != 0) goto add_error;
+        if (rosetta_stage_queue_set(&queue, path, hash) != 0) goto add_error;
     }
     if (write_stage_queue(root, &queue) != 0) goto add_error;
     {
@@ -654,23 +654,23 @@ int roseta_add_many(const char *root, const char *const paths[], size_t count)
         }
         char head[65];
         if (read_head(root, head) == 0)
-            (void)roseta_undo_push(root, label, saved_index, saved_length, head);
+            (void)rosetta_undo_push(root, label, saved_index, saved_length, head);
     }
     free(saved_index);
-    roseta_stage_queue_free(&queue);
-    roseta_hash_table_free(&objects);
-    roseta_lock_release(&lock);
+    rosetta_stage_queue_free(&queue);
+    rosetta_hash_table_free(&objects);
+    rosetta_lock_release(&lock);
     for (size_t i = 0; i < count; ++i) printf("Staged %s\n", paths[i]);
     return 0;
 add_error:
     free(saved_index);
-    roseta_stage_queue_free(&queue);
-    roseta_hash_table_free(&objects);
-    roseta_lock_release(&lock);
+    rosetta_stage_queue_free(&queue);
+    rosetta_hash_table_free(&objects);
+    rosetta_lock_release(&lock);
     return -1;
 }
 
-static int load_current_commit(const char *root, RosetaCommit *commit)
+static int load_current_commit(const char *root, RosettaCommit *commit)
 {
     char head[65];
     if (read_head(root, head) != 0) return -1;
@@ -678,69 +678,69 @@ static int load_current_commit(const char *root, RosetaCommit *commit)
         memset(commit, 0, sizeof(*commit));
         return 0;
     }
-    return roseta_load_commit(root, head, commit);
+    return rosetta_load_commit(root, head, commit);
 }
 
-int roseta_remove(const char *root, const char *path)
+int rosetta_remove(const char *root, const char *path)
 {
     if (!safe_relative_path(path)) return -1;
     char index_path[PATH_MAX];
-    if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0) return -1;
-    RosetaLock lock;
-    if (roseta_lock_acquire(root, &lock) != 0) return -1;
+    if (metadata_path(root, ".rosetta/index", index_path, sizeof(index_path)) != 0) return -1;
+    RosettaLock lock;
+    if (rosetta_lock_acquire(root, &lock) != 0) return -1;
     char *saved_index;
     size_t saved_length;
     if (read_file(index_path, &saved_index, &saved_length) != 0) {
-        roseta_lock_release(&lock);
+        rosetta_lock_release(&lock);
         return -1;
     }
-    RosetaStageQueue staged;
+    RosettaStageQueue staged;
     if (load_stage_queue(index_path, &staged) != 0) {
         free(saved_index);
-        roseta_lock_release(&lock);
+        rosetta_lock_release(&lock);
         return -1;
     }
-    size_t staged_index = roseta_stage_queue_find(&staged, path);
-    RosetaCommit current;
+    size_t staged_index = rosetta_stage_queue_find(&staged, path);
+    RosettaCommit current;
     if (load_current_commit(root, &current) != 0) {
         free(saved_index);
-        roseta_stage_queue_free(&staged);
-        roseta_lock_release(&lock);
+        rosetta_stage_queue_free(&staged);
+        rosetta_lock_release(&lock);
         return -1;
     }
     size_t committed_index = entry_index(&current.entries, path);
     if (staged_index == staged.count && committed_index == current.entries.count) {
         free(saved_index);
-        roseta_stage_queue_free(&staged);
-        roseta_commit_free(&current);
-        roseta_lock_release(&lock);
+        rosetta_stage_queue_free(&staged);
+        rosetta_commit_free(&current);
+        rosetta_lock_release(&lock);
         return -1;
     }
     if (committed_index < current.entries.count) {
-        if (staged_index == staged.count || !roseta_stage_queue_at(&staged, staged_index)->deleted) {
-            if (roseta_stage_queue_delete(&staged, path) != 0) {
+        if (staged_index == staged.count || !rosetta_stage_queue_at(&staged, staged_index)->deleted) {
+            if (rosetta_stage_queue_delete(&staged, path) != 0) {
                 free(saved_index);
-                roseta_stage_queue_free(&staged);
-                roseta_commit_free(&current);
-                roseta_lock_release(&lock);
+                rosetta_stage_queue_free(&staged);
+                rosetta_commit_free(&current);
+                rosetta_lock_release(&lock);
                 return -1;
             }
         }
     } else if (staged_index < staged.count) {
-        roseta_stage_queue_remove(&staged, staged_index);
+        rosetta_stage_queue_remove(&staged, staged_index);
     }
     int result = write_stage_queue(root, &staged);
-    roseta_stage_queue_free(&staged);
-    roseta_commit_free(&current);
+    rosetta_stage_queue_free(&staged);
+    rosetta_commit_free(&current);
     if (result == 0) {
         char label[300];
         snprintf(label, sizeof(label), "remove %s", path);
         char head[65];
         if (read_head(root, head) == 0)
-            (void)roseta_undo_push(root, label, saved_index, saved_length, head);
+            (void)rosetta_undo_push(root, label, saved_index, saved_length, head);
     }
     free(saved_index);
-    roseta_lock_release(&lock);
+    rosetta_lock_release(&lock);
     if (result != 0) return -1;
     printf("Staged removal of %s\n", path);
     return 0;
@@ -748,17 +748,17 @@ int roseta_remove(const char *root, const char *path)
 
 static int journal_path(const char *root, char *path, size_t capacity)
 {
-    return metadata_path(root, ".roseta/journal.log", path, capacity);
+    return metadata_path(root, ".rosetta/journal.log", path, capacity);
 }
 
-/* Read the crash-recovery journal. Prefers .roseta/journal.log and migrates
- * the legacy .roseta/commit.txn name when that is all an old repository has.
+/* Read the crash-recovery journal. Prefers .rosetta/journal.log and migrates
+ * the legacy .rosetta/commit.txn name when that is all an old repository has.
  * errno is ENOENT when no journal exists. */
 static int read_journal(const char *root, char **data, size_t *length)
 {
     char path[PATH_MAX], legacy[PATH_MAX];
     if (journal_path(root, path, sizeof(path)) != 0 ||
-        metadata_path(root, ".roseta/commit.txn", legacy, sizeof(legacy)) != 0) return -1;
+        metadata_path(root, ".rosetta/commit.txn", legacy, sizeof(legacy)) != 0) return -1;
     if (read_file(path, data, length) == 0) return 0;
     if (errno != ENOENT) return -1;
     if (read_file(legacy, data, length) != 0) return -1;
@@ -766,12 +766,12 @@ static int read_journal(const char *root, char **data, size_t *length)
     return 0;
 }
 
-int roseta_recover(const char *root)
+int rosetta_recover(const char *root)
 {
     char marker_path[PATH_MAX], head_path[PATH_MAX], index_path[PATH_MAX];
     if (journal_path(root, marker_path, sizeof(marker_path)) != 0 ||
-        metadata_path(root, ".roseta/refs/HEAD", head_path, sizeof(head_path)) != 0 ||
-        metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0) return -1;
+        metadata_path(root, ".rosetta/refs/HEAD", head_path, sizeof(head_path)) != 0 ||
+        metadata_path(root, ".rosetta/index", index_path, sizeof(index_path)) != 0) return -1;
     char *marker;
     size_t marker_length;
     if (read_journal(root, &marker, &marker_length) != 0) return errno == ENOENT ? 0 : -1;
@@ -810,7 +810,7 @@ static int read_head(const char *root, char head[65])
     char path[PATH_MAX];
     char *data;
     size_t length;
-    if (metadata_path(root, ".roseta/refs/HEAD", path, sizeof(path)) != 0) return -1;
+    if (metadata_path(root, ".rosetta/refs/HEAD", path, sizeof(path)) != 0) return -1;
     if (read_file(path, &data, &length) != 0) {
         if (errno == ENOENT) { head[0] = '\0'; return 0; }
         return -1;
@@ -825,120 +825,120 @@ static int read_head(const char *root, char head[65])
 
 #define COMMIT_CACHE_CAPACITY 8
 
-static RosetaLru *commit_cache(void)
+static RosettaLru *commit_cache(void)
 {
-    static RosetaLru *cache;
+    static RosettaLru *cache;
     static int failed;
     if (cache == NULL && !failed) {
-        cache = roseta_lru_new(COMMIT_CACHE_CAPACITY);
+        cache = rosetta_lru_new(COMMIT_CACHE_CAPACITY);
         if (cache == NULL) failed = 1;
     }
     return cache;
 }
 
 /* Parses an in-memory commit record. The buffer is modified in place. */
-static int parse_commit(char *data, size_t length, RosetaCommit *commit)
+static int parse_commit(char *data, size_t length, RosettaCommit *commit)
 {
     memset(commit, 0, sizeof(*commit));
     unsigned char digest[32];
     char id[65];
-    RosetaSha256 hash_context;
-    roseta_sha256_init(&hash_context);
-    roseta_sha256_update(&hash_context, data, length);
-    roseta_sha256_final(&hash_context, digest);
-    roseta_sha256_hex(digest, id);
+    RosettaSha256 hash_context;
+    rosetta_sha256_init(&hash_context);
+    rosetta_sha256_update(&hash_context, data, length);
+    rosetta_sha256_final(&hash_context, digest);
+    rosetta_sha256_hex(digest, id);
     char *line = data;
     char *end = data + length;
-    if (end - line < 8 || strncmp(line, "ROSETA1\n", 8) != 0) return -1;
-    line += 8;
+    if (end - line < 9 || strncmp(line, "ROSETTA1\n", 9) != 0) return -1;
+    line += 9;
     int have_parent = 0, have_time = 0, have_author = 0, have_message = 0;
     while (line < end) {
         char *newline = memchr(line, '\n', (size_t)(end - line));
-        if (newline == NULL) { roseta_commit_free(commit); return -1; }
+        if (newline == NULL) { rosetta_commit_free(commit); return -1; }
         *newline = '\0';
         if (strncmp(line, "parent ", 7) == 0 && !have_parent) {
             if (strcmp(line + 7, "-") != 0) {
-                if (strlen(line + 7) != 64) { roseta_commit_free(commit); return -1; }
+                if (strlen(line + 7) != 64) { rosetta_commit_free(commit); return -1; }
                 memcpy(commit->parent, line + 7, 65);
             }
             have_parent = 1;
         } else if (strncmp(line, "merge ", 6) == 0 && commit->merge_parent[0] == '\0') {
-            if (strlen(line + 6) != 64) { roseta_commit_free(commit); return -1; }
+            if (strlen(line + 6) != 64) { rosetta_commit_free(commit); return -1; }
             memcpy(commit->merge_parent, line + 6, 65);
         } else if (strncmp(line, "time ", 5) == 0 && !have_time) {
             char *tail;
             errno = 0;
             commit->timestamp = strtoll(line + 5, &tail, 10);
-            if (errno != 0 || tail == line + 5 || *tail != '\0') { roseta_commit_free(commit); return -1; }
+            if (errno != 0 || tail == line + 5 || *tail != '\0') { rosetta_commit_free(commit); return -1; }
             have_time = 1;
         } else if (strncmp(line, "author ", 7) == 0 && !have_author) {
-            if (from_hex(line + 7, &commit->author) != 0) { roseta_commit_free(commit); return -1; }
+            if (from_hex(line + 7, &commit->author) != 0) { rosetta_commit_free(commit); return -1; }
             have_author = 1;
         } else if (strncmp(line, "message ", 8) == 0 && !have_message) {
-            if (from_hex(line + 8, &commit->message) != 0) { roseta_commit_free(commit); return -1; }
+            if (from_hex(line + 8, &commit->message) != 0) { rosetta_commit_free(commit); return -1; }
             have_message = 1;
         } else if (strncmp(line, "entry ", 6) == 0) {
             char *separator = strrchr(line + 6, ' ');
             char *decoded = NULL;
-            if (separator == NULL || !valid_hash(separator + 1)) { roseta_commit_free(commit); return -1; }
+            if (separator == NULL || !valid_hash(separator + 1)) { rosetta_commit_free(commit); return -1; }
             *separator = '\0';
             if (from_hex(line + 6, &decoded) != 0 || !safe_relative_path(decoded) ||
                 entries_set(&commit->entries, decoded, separator + 1) != 0) {
-                free(decoded); roseta_commit_free(commit); return -1;
+                free(decoded); rosetta_commit_free(commit); return -1;
             }
             free(decoded);
-        } else { roseta_commit_free(commit); return -1; }
+        } else { rosetta_commit_free(commit); return -1; }
         line = newline + 1;
     }
-    if (!have_parent || !have_time || !have_author || !have_message) { roseta_commit_free(commit); return -1; }
+    if (!have_parent || !have_time || !have_author || !have_message) { rosetta_commit_free(commit); return -1; }
     memcpy(commit->id, id, 65);
     return 0;
 }
 
-int roseta_load_commit(const char *root, const char *id, RosetaCommit *commit)
+int rosetta_load_commit(const char *root, const char *id, RosettaCommit *commit)
 {
     if (id == NULL || !valid_hash(id)) return -1;
-    RosetaLru *cache = commit_cache();
+    RosettaLru *cache = commit_cache();
     char *data = NULL;
     size_t length = 0;
-    int cached = cache == NULL ? 1 : roseta_lru_get(cache, id, &data, &length);
+    int cached = cache == NULL ? 1 : rosetta_lru_get(cache, id, &data, &length);
     if (cached == 0) {
         int result = parse_commit(data, length, commit);
-        roseta_lru_release(data);
-        if (result != 0 || strcmp(commit->id, id) != 0) { roseta_commit_free(commit); return -1; }
+        rosetta_lru_release(data);
+        if (result != 0 || strcmp(commit->id, id) != 0) { rosetta_commit_free(commit); return -1; }
         return 0;
     }
     if (cached < 0) return -1;
     char relative[96], path[PATH_MAX];
-    int count = snprintf(relative, sizeof(relative), ".roseta/commits/%s", id);
+    int count = snprintf(relative, sizeof(relative), ".rosetta/commits/%s", id);
     if (count < 0 || (size_t)count >= sizeof(relative) ||
         metadata_path(root, relative, path, sizeof(path)) != 0 ||
         read_file(path, &data, &length) != 0) return -1;
-    if (cache != NULL) (void)roseta_lru_put(cache, id, data, length);
+    if (cache != NULL) (void)rosetta_lru_put(cache, id, data, length);
     int result = parse_commit(data, length, commit);
     free(data);
-    if (result != 0 || strcmp(commit->id, id) != 0) { roseta_commit_free(commit); return -1; }
+    if (result != 0 || strcmp(commit->id, id) != 0) { rosetta_commit_free(commit); return -1; }
     return 0;
 }
 
-void roseta_commit_free(RosetaCommit *commit)
+void rosetta_commit_free(RosettaCommit *commit)
 {
     free(commit->author);
     free(commit->message);
-    roseta_entries_free(&commit->entries);
+    rosetta_entries_free(&commit->entries);
     memset(commit, 0, sizeof(*commit));
 }
 
 static const char *current_author(const char *root, char *buffer, size_t capacity)
 {
-    if (roseta_config_author(root, buffer, capacity) != 0) snprintf(buffer, capacity, "%s", "unknown");
+    if (rosetta_config_author(root, buffer, capacity) != 0) snprintf(buffer, capacity, "%s", "unknown");
     return buffer;
 }
 
 static int authorized_commit(const char *root)
 {
     uid_t owner;
-    if (roseta_config_owner(root, &owner) != 0) return 0;
+    if (rosetta_config_owner(root, &owner) != 0) return 0;
     uid_t current = getuid();
     if (current == 0 || current == owner) return 0;
     errno = EPERM;
@@ -946,12 +946,12 @@ static int authorized_commit(const char *root)
 }
 
 static int build_commit_record(const char *root, const char *parent, const char *merge_parent,
-                               const char *message, const RosetaEntries *entries, Buffer *record)
+                               const char *message, const RosettaEntries *entries, Buffer *record)
 {
     char author[128];
     current_author(root, author, sizeof(author));
     char number[64];
-    if (append_text(record, "ROSETA1\nparent ") != 0 ||
+    if (append_text(record, "ROSETTA1\nparent ") != 0 ||
         append_text(record, parent[0] == '\0' ? "-\n" : parent) != 0 ||
         (parent[0] != '\0' && append_text(record, "\n") != 0)) return -1;
     if (merge_parent != NULL && merge_parent[0] != '\0') {
@@ -970,53 +970,53 @@ static int build_commit_record(const char *root, const char *parent, const char 
 static int publish_commit(const char *root, Buffer *record, char id[65])
 {
     unsigned char digest[32];
-    RosetaSha256 context;
-    roseta_sha256_init(&context);
-    roseta_sha256_update(&context, record->data, record->length);
-    roseta_sha256_final(&context, digest);
-    roseta_sha256_hex(digest, id);
+    RosettaSha256 context;
+    rosetta_sha256_init(&context);
+    rosetta_sha256_update(&context, record->data, record->length);
+    rosetta_sha256_final(&context, digest);
+    rosetta_sha256_hex(digest, id);
     char commit_file[PATH_MAX];
     char relative[96];
-    int written = snprintf(relative, sizeof(relative), ".roseta/commits/%s", id);
+    int written = snprintf(relative, sizeof(relative), ".rosetta/commits/%s", id);
     if (written < 0 || (size_t)written >= sizeof(relative) ||
         metadata_path(root, relative, commit_file, sizeof(commit_file)) != 0 ||
         atomic_write(commit_file, record->data, record->length) != 0) return -1;
     if (chmod(commit_file, 0400) != 0) return -1;
-    RosetaLru *cache = commit_cache();
-    if (cache != NULL) (void)roseta_lru_put(cache, id, record->data, record->length);
+    RosettaLru *cache = commit_cache();
+    if (cache != NULL) (void)rosetta_lru_put(cache, id, record->data, record->length);
     return 0;
 }
 
 static int commit_locked(const char *root, const char *message, char id[65])
 {
-    if (roseta_recover(root) != 0) return -1;
+    if (rosetta_recover(root) != 0) return -1;
     if (authorized_commit(root) != 0) return -1;
     char index_path[PATH_MAX], head_path[PATH_MAX], marker_path[PATH_MAX], parent[65];
-    if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0 ||
-        metadata_path(root, ".roseta/refs/HEAD", head_path, sizeof(head_path)) != 0 ||
-        metadata_path(root, ".roseta/journal.log", marker_path, sizeof(marker_path)) != 0 ||
+    if (metadata_path(root, ".rosetta/index", index_path, sizeof(index_path)) != 0 ||
+        metadata_path(root, ".rosetta/refs/HEAD", head_path, sizeof(head_path)) != 0 ||
+        metadata_path(root, ".rosetta/journal.log", marker_path, sizeof(marker_path)) != 0 ||
         read_head(root, parent) != 0) return -1;
-    RosetaStageQueue staged;
+    RosettaStageQueue staged;
     if (load_stage_queue(index_path, &staged) != 0) return -1;
-    if (staged.count == 0) { roseta_stage_queue_free(&staged); return -1; }
-    RosetaEntries combined = {0};
+    if (staged.count == 0) { rosetta_stage_queue_free(&staged); return -1; }
+    RosettaEntries combined = {0};
     char *undo_index = NULL;
     size_t undo_length = 0;
     if (parent[0] != '\0') {
-        RosetaCommit previous;
-        if (roseta_load_commit(root, parent, &previous) != 0) { roseta_stage_queue_free(&staged); return -1; }
+        RosettaCommit previous;
+        if (rosetta_load_commit(root, parent, &previous) != 0) { rosetta_stage_queue_free(&staged); return -1; }
         for (size_t i = 0; i < previous.entries.count; ++i)
             if (entries_set(&combined, previous.entries.items[i].path, previous.entries.items[i].hash) != 0) {
-                roseta_commit_free(&previous); roseta_stage_queue_free(&staged); roseta_entries_free(&combined); return -1;
+                rosetta_commit_free(&previous); rosetta_stage_queue_free(&staged); rosetta_entries_free(&combined); return -1;
             }
-        roseta_commit_free(&previous);
+        rosetta_commit_free(&previous);
     }
     if (entries_apply_queue(&combined, &staged) != 0) {
-        roseta_stage_queue_free(&staged);
-        roseta_entries_free(&combined);
+        rosetta_stage_queue_free(&staged);
+        rosetta_entries_free(&combined);
         return -1;
     }
-    roseta_stage_queue_free(&staged);
+    rosetta_stage_queue_free(&staged);
     Buffer record = {0};
     if (build_commit_record(root, parent, NULL, message, &combined, &record) != 0) goto commit_error;
     if (publish_commit(root, &record, id) != 0) goto commit_error;
@@ -1043,11 +1043,11 @@ static int commit_locked(const char *root, const char *message, char id[65])
     char head_value[67];
     int written = snprintf(head_value, sizeof(head_value), "%s\n", id);
     if (written < 0 || (size_t)written >= sizeof(head_value) || atomic_write(index_path, "", 0) != 0) {
-        (void)roseta_recover(root);
+        (void)rosetta_recover(root);
         goto commit_error;
     }
     if (atomic_write(head_path, head_value, (size_t)written) != 0) {
-        (void)roseta_recover(root);
+        (void)rosetta_recover(root);
         goto commit_error;
     }
     /* A leftover marker is harmless: recover() finishes or rolls back on the
@@ -1057,59 +1057,59 @@ static int commit_locked(const char *root, const char *message, char id[65])
     {
         char label[300];
         snprintf(label, sizeof(label), "commit \"%.240s\"", message);
-        (void)roseta_undo_push(root, label, undo_index, undo_length, parent);
+        (void)rosetta_undo_push(root, label, undo_index, undo_length, parent);
     }
     free(undo_index);
     free(record.data);
-    roseta_entries_free(&combined);
+    rosetta_entries_free(&combined);
     printf("Committed as %.12s\n", id);
     return 0;
 commit_error:
     free(undo_index);
     free(record.data);
-    roseta_entries_free(&combined);
+    rosetta_entries_free(&combined);
     return -1;
 }
 
-int roseta_commit(const char *root, const char *message, char id[65])
+int rosetta_commit(const char *root, const char *message, char id[65])
 {
     if (message == NULL || message[0] == '\0') return -1;
-    RosetaLock lock;
-    if (roseta_lock_acquire(root, &lock) != 0) return -1;
+    RosettaLock lock;
+    if (rosetta_lock_acquire(root, &lock) != 0) return -1;
     int result = commit_locked(root, message, id);
-    roseta_lock_release(&lock);
+    rosetta_lock_release(&lock);
     return result;
 }
 
-int roseta_undo_last(char *label, size_t capacity, int dry_run)
+int rosetta_undo_last(char *label, size_t capacity, int dry_run)
 {
     char root[PATH_MAX];
-    if (roseta_find_root(root, sizeof(root)) != 0) return -1;
-    RosetaLock lock;
-    if (roseta_lock_acquire(root, &lock) != 0) return -1;
-    int result = dry_run ? roseta_undo_preview(root, label, capacity)
-                         : roseta_undo_pop(root, label, capacity);
-    roseta_lock_release(&lock);
+    if (rosetta_find_root(root, sizeof(root)) != 0) return -1;
+    RosettaLock lock;
+    if (rosetta_lock_acquire(root, &lock) != 0) return -1;
+    int result = dry_run ? rosetta_undo_preview(root, label, capacity)
+                         : rosetta_undo_pop(root, label, capacity);
+    rosetta_lock_release(&lock);
     return result;
 }
 
-int roseta_memory_report(const char *root)
+int rosetta_memory_report(const char *root)
 {
     char head[65], id[65];
     if (read_head(root, head) != 0) return -1;
     memcpy(id, head, 65);
     size_t visited = 0;
     while (id[0] != '\0' && visited < COMMIT_CACHE_CAPACITY) {
-        RosetaCommit commit;
-        if (roseta_load_commit(root, id, &commit) != 0) break;
+        RosettaCommit commit;
+        if (rosetta_load_commit(root, id, &commit) != 0) break;
         memcpy(id, commit.parent, 65);
-        roseta_commit_free(&commit);
+        rosetta_commit_free(&commit);
         visited++;
     }
-    RosetaAllocatorStats stats;
-    roseta_allocator_stats(&stats);
+    RosettaAllocatorStats stats;
+    rosetta_allocator_stats(&stats);
     size_t hits = 0, misses = 0, entries = 0;
-    roseta_lru_stats(commit_cache(), &hits, &misses, &entries);
+    rosetta_lru_stats(commit_cache(), &hits, &misses, &entries);
     double fragmentation = 0.0;
     if (stats.free_bytes > 0)
         fragmentation = 100.0 * (1.0 - (double)stats.largest_free / (double)stats.free_bytes);
@@ -1127,22 +1127,22 @@ int roseta_memory_report(const char *root)
     return 0;
 }
 
-int roseta_login(const char *root, const char *name)
+int rosetta_login(const char *root, const char *name)
 {
     if (root == NULL || name == NULL || name[0] == '\0' || strlen(name) > 120) return -1;
-    RosetaLock lock;
-    if (roseta_lock_acquire(root, &lock) != 0) return -1;
-    int result = roseta_config_set(root, "author", name);
-    roseta_lock_release(&lock);
+    RosettaLock lock;
+    if (rosetta_lock_acquire(root, &lock) != 0) return -1;
+    int result = rosetta_config_set(root, "author", name);
+    rosetta_lock_release(&lock);
     if (result != 0) return -1;
     printf("You are now saving snapshots as %s.\n", name);
     return 0;
 }
 
-int roseta_whoami(const char *root)
+int rosetta_whoami(const char *root)
 {
     char name[128];
-    if (roseta_config_author(root, name, sizeof(name)) != 0) return -1;
+    if (rosetta_config_author(root, name, sizeof(name)) != 0) return -1;
     puts(name);
     return 0;
 }
@@ -1162,7 +1162,7 @@ static int valid_branch_name(const char *name)
 
 static int heads_directory(const char *root, char *path, size_t capacity)
 {
-    if (metadata_path(root, ".roseta/refs/heads", path, capacity) != 0) return -1;
+    if (metadata_path(root, ".rosetta/refs/heads", path, capacity) != 0) return -1;
     if (mkdir(path, 0700) != 0 && errno != EEXIST) return -1;
     return 0;
 }
@@ -1170,7 +1170,7 @@ static int heads_directory(const char *root, char *path, size_t capacity)
 static int branch_path(const char *root, const char *name, char *path, size_t capacity)
 {
     char relative[128];
-    int written = snprintf(relative, sizeof(relative), ".roseta/refs/heads/%s", name);
+    int written = snprintf(relative, sizeof(relative), ".rosetta/refs/heads/%s", name);
     if (written < 0 || (size_t)written >= sizeof(relative)) return -1;
     return metadata_path(root, relative, path, capacity);
 }
@@ -1201,7 +1201,7 @@ static int write_ref_file(const char *path, const char *id)
 static int current_branch(const char *root, char *name, size_t capacity)
 {
     char path[PATH_MAX];
-    if (metadata_path(root, ".roseta/refs/current", path, sizeof(path)) != 0) return -1;
+    if (metadata_path(root, ".rosetta/refs/current", path, sizeof(path)) != 0) return -1;
     char *data;
     size_t length;
     if (read_file(path, &data, &length) != 0) return errno == ENOENT ? 1 : -1;
@@ -1222,7 +1222,7 @@ static int advance_current_branch(const char *root, const char *id)
     char directory[PATH_MAX], path[PATH_MAX], current_path[PATH_MAX];
     if (heads_directory(root, directory, sizeof(directory)) != 0 ||
         branch_path(root, name, path, sizeof(path)) != 0 ||
-        metadata_path(root, ".roseta/refs/current", current_path, sizeof(current_path)) != 0) return -1;
+        metadata_path(root, ".rosetta/refs/current", current_path, sizeof(current_path)) != 0) return -1;
     if (write_ref_file(path, id) != 0) return -1;
     return atomic_write(current_path, name, strlen(name));
 }
@@ -1258,7 +1258,7 @@ static int list_branches(const char *root)
     (void)closedir(dir);
     if (added == 0) {
         free(names);
-        puts("No branches yet. Make a commit first, then run 'roseta branch <name>'.");
+        puts("No branches yet. Make a commit first, then run 'rosetta branch <name>'.");
         return 0;
     }
     qsort(names, added, sizeof(*names), compare_branch_names);
@@ -1271,83 +1271,83 @@ static int list_branches(const char *root)
     return 0;
 }
 
-int roseta_branch(const char *root, const char *name)
+int rosetta_branch(const char *root, const char *name)
 {
-    RosetaLock lock;
-    if (roseta_lock_acquire(root, &lock) != 0) return -1;
+    RosettaLock lock;
+    if (rosetta_lock_acquire(root, &lock) != 0) return -1;
     if (name == NULL) {
         int result = list_branches(root);
-        roseta_lock_release(&lock);
+        rosetta_lock_release(&lock);
         return result;
     }
     if (!valid_branch_name(name)) {
         fprintf(stderr, "Use a short branch name with letters, numbers, dots, dashes or underscores.\n");
-        roseta_lock_release(&lock);
+        rosetta_lock_release(&lock);
         return -1;
     }
     char head[65];
     if (read_head(root, head) != 0 || head[0] == '\0') {
         puts("Make a commit before creating a branch.");
-        roseta_lock_release(&lock);
+        rosetta_lock_release(&lock);
         return -1;
     }
     char directory[PATH_MAX], path[PATH_MAX];
     if (heads_directory(root, directory, sizeof(directory)) != 0 ||
         branch_path(root, name, path, sizeof(path)) != 0) {
-        roseta_lock_release(&lock);
+        rosetta_lock_release(&lock);
         return -1;
     }
     if (access(path, F_OK) == 0) {
         fprintf(stderr, "A branch named '%s' already exists.\n", name);
-        roseta_lock_release(&lock);
+        rosetta_lock_release(&lock);
         return -1;
     }
     int result = write_ref_file(path, head);
-    roseta_lock_release(&lock);
+    rosetta_lock_release(&lock);
     if (result != 0) return -1;
     printf("Created branch '%s' at %.12s.\n", name, head);
     return 0;
 }
 
-int roseta_checkout(const char *root, const char *name)
+int rosetta_checkout(const char *root, const char *name)
 {
     if (!valid_branch_name(name)) {
-        fprintf(stderr, "That is not a valid branch name. Run 'roseta branch' to see the list.\n");
+        fprintf(stderr, "That is not a valid branch name. Run 'rosetta branch' to see the list.\n");
         return -1;
     }
-    RosetaLock lock;
-    if (roseta_lock_acquire(root, &lock) != 0) return -1;
+    RosettaLock lock;
+    if (rosetta_lock_acquire(root, &lock) != 0) return -1;
     char path[PATH_MAX], target[65], head_path[PATH_MAX], index_path[PATH_MAX];
-    if (branch_path(root, name, path, sizeof(path)) != 0) { roseta_lock_release(&lock); return -1; }
+    if (branch_path(root, name, path, sizeof(path)) != 0) { rosetta_lock_release(&lock); return -1; }
     int found = read_ref_file(path, target);
     if (found != 0) {
-        fprintf(stderr, "There is no branch named '%s'. Run 'roseta branch' to see the list.\n", name);
-        roseta_lock_release(&lock);
+        fprintf(stderr, "There is no branch named '%s'. Run 'rosetta branch' to see the list.\n", name);
+        rosetta_lock_release(&lock);
         return -1;
     }
     char old_head[65];
-    if (metadata_path(root, ".roseta/refs/HEAD", head_path, sizeof(head_path)) != 0 ||
-        metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0 ||
-        read_head(root, old_head) != 0) { roseta_lock_release(&lock); return -1; }
+    if (metadata_path(root, ".rosetta/refs/HEAD", head_path, sizeof(head_path)) != 0 ||
+        metadata_path(root, ".rosetta/index", index_path, sizeof(index_path)) != 0 ||
+        read_head(root, old_head) != 0) { rosetta_lock_release(&lock); return -1; }
     char *saved_index;
     size_t saved_length;
-    if (read_file(index_path, &saved_index, &saved_length) != 0) { roseta_lock_release(&lock); return -1; }
+    if (read_file(index_path, &saved_index, &saved_length) != 0) { rosetta_lock_release(&lock); return -1; }
     char current_path[PATH_MAX];
-    if (metadata_path(root, ".roseta/refs/current", current_path, sizeof(current_path)) != 0 ||
+    if (metadata_path(root, ".rosetta/refs/current", current_path, sizeof(current_path)) != 0 ||
         write_ref_file(head_path, target) != 0 ||
         atomic_write(current_path, name, strlen(name)) != 0 ||
         atomic_write(index_path, "", 0) != 0) {
         free(saved_index);
-        roseta_lock_release(&lock);
+        rosetta_lock_release(&lock);
         return -1;
     }
     {
         char label[128];
         snprintf(label, sizeof(label), "checkout %s", name);
-        (void)roseta_undo_push(root, label, saved_index, saved_length, old_head);
+        (void)rosetta_undo_push(root, label, saved_index, saved_length, old_head);
     }
     free(saved_index);
-    roseta_lock_release(&lock);
+    rosetta_lock_release(&lock);
     printf("Switched to branch '%s' at %.12s.\n", name, target);
     return 0;
 }
@@ -1379,19 +1379,19 @@ static int stack_pop(IdStack *stack, char id[65])
     return 1;
 }
 
-static int collect_ancestors(const char *root, const char *start, RosetaHashTable *seen)
+static int collect_ancestors(const char *root, const char *start, RosettaHashTable *seen)
 {
     IdStack stack = {0};
     int result = stack_push(&stack, start);
     char id[65];
     while (result == 0 && stack_pop(&stack, id)) {
-        if (roseta_hash_table_contains(seen, id)) continue;
-        if (roseta_hash_table_insert(seen, id) != 0) { result = -1; break; }
-        RosetaCommit commit;
-        if (roseta_load_commit(root, id, &commit) != 0) continue;
+        if (rosetta_hash_table_contains(seen, id)) continue;
+        if (rosetta_hash_table_insert(seen, id) != 0) { result = -1; break; }
+        RosettaCommit commit;
+        if (rosetta_load_commit(root, id, &commit) != 0) continue;
         if (stack_push(&stack, commit.parent) != 0) result = -1;
         if (result == 0 && stack_push(&stack, commit.merge_parent) != 0) result = -1;
-        roseta_commit_free(&commit);
+        rosetta_commit_free(&commit);
     }
     free(stack.items);
     return result;
@@ -1399,44 +1399,44 @@ static int collect_ancestors(const char *root, const char *start, RosetaHashTabl
 
 static int find_merge_base(const char *root, const char *ours, const char *theirs, char base[65])
 {
-    RosetaHashTable seen;
-    roseta_hash_table_init(&seen);
+    RosettaHashTable seen;
+    rosetta_hash_table_init(&seen);
     int result = collect_ancestors(root, ours, &seen);
-    if (result != 0) { roseta_hash_table_free(&seen); return -1; }
+    if (result != 0) { rosetta_hash_table_free(&seen); return -1; }
     IdStack stack = {0};
     result = stack_push(&stack, theirs);
     char id[65];
     int found = 0;
     while (result == 0 && stack_pop(&stack, id)) {
-        if (roseta_hash_table_contains(&seen, id)) {
+        if (rosetta_hash_table_contains(&seen, id)) {
             memcpy(base, id, 65);
             found = 1;
             break;
         }
-        RosetaCommit commit;
-        if (roseta_load_commit(root, id, &commit) != 0) continue;
+        RosettaCommit commit;
+        if (rosetta_load_commit(root, id, &commit) != 0) continue;
         if (stack_push(&stack, commit.parent) != 0) result = -1;
         if (result == 0 && stack_push(&stack, commit.merge_parent) != 0) result = -1;
-        roseta_commit_free(&commit);
+        rosetta_commit_free(&commit);
     }
     free(stack.items);
-    roseta_hash_table_free(&seen);
+    rosetta_hash_table_free(&seen);
     if (result != 0) return -1;
     return found;
 }
 
-static const char *entry_hash_of(const RosetaEntries *entries, const char *path)
+static const char *entry_hash_of(const RosettaEntries *entries, const char *path)
 {
     size_t index = entry_index(entries, path);
     if (index == entries->count || entries->items[index].deleted) return "";
     return entries->items[index].hash;
 }
 
-static int add_merge_path(RosetaHashTable *seen, const RosetaEntries *base, const RosetaEntries *ours,
-                          const RosetaEntries *theirs, const char *path, RosetaEntries *merged, int *conflicts)
+static int add_merge_path(RosettaHashTable *seen, const RosettaEntries *base, const RosettaEntries *ours,
+                          const RosettaEntries *theirs, const char *path, RosettaEntries *merged, int *conflicts)
 {
-    if (roseta_hash_table_contains(seen, path)) return 0;
-    if (roseta_hash_table_insert(seen, path) != 0) return -1;
+    if (rosetta_hash_table_contains(seen, path)) return 0;
+    if (rosetta_hash_table_insert(seen, path) != 0) return -1;
     const char *base_hash = entry_hash_of(base, path);
     const char *our_hash = entry_hash_of(ours, path);
     const char *their_hash = entry_hash_of(theirs, path);
@@ -1453,57 +1453,57 @@ static int add_merge_path(RosetaHashTable *seen, const RosetaEntries *base, cons
     return entries_set(merged, path, result);
 }
 
-int roseta_merge(const char *root, const char *name)
+int rosetta_merge(const char *root, const char *name)
 {
     if (!valid_branch_name(name)) {
-        fprintf(stderr, "That is not a valid branch name. Run 'roseta branch' to see the list.\n");
+        fprintf(stderr, "That is not a valid branch name. Run 'rosetta branch' to see the list.\n");
         return -1;
     }
-    RosetaLock lock;
-    if (roseta_lock_acquire(root, &lock) != 0) return -1;
+    RosettaLock lock;
+    if (rosetta_lock_acquire(root, &lock) != 0) return -1;
     char ours[65], theirs[65], path[PATH_MAX];
     if (read_head(root, ours) != 0 || ours[0] == '\0') {
         puts("Make a commit before merging.");
-        roseta_lock_release(&lock);
+        rosetta_lock_release(&lock);
         return -1;
     }
     if (branch_path(root, name, path, sizeof(path)) != 0 || read_ref_file(path, theirs) != 0) {
-        fprintf(stderr, "There is no branch named '%s'. Run 'roseta branch' to see the list.\n", name);
-        roseta_lock_release(&lock);
+        fprintf(stderr, "There is no branch named '%s'. Run 'rosetta branch' to see the list.\n", name);
+        rosetta_lock_release(&lock);
         return -1;
     }
     if (strcmp(ours, theirs) == 0) {
         printf("Already up to date with '%s'.\n", name);
-        roseta_lock_release(&lock);
+        rosetta_lock_release(&lock);
         return 0;
     }
     char base_id[65];
     int base_found = find_merge_base(root, ours, theirs, base_id);
-    if (base_found < 0) { roseta_lock_release(&lock); return -1; }
-    RosetaCommit base = {0}, ours_commit, theirs_commit;
+    if (base_found < 0) { rosetta_lock_release(&lock); return -1; }
+    RosettaCommit base = {0}, ours_commit, theirs_commit;
     int have_base = 0;
     if (base_found == 1) {
-        if (roseta_load_commit(root, base_id, &base) != 0) { roseta_lock_release(&lock); return -1; }
+        if (rosetta_load_commit(root, base_id, &base) != 0) { rosetta_lock_release(&lock); return -1; }
         have_base = 1;
     }
-    if (roseta_load_commit(root, ours, &ours_commit) != 0) {
-        if (have_base) roseta_commit_free(&base);
-        roseta_lock_release(&lock);
+    if (rosetta_load_commit(root, ours, &ours_commit) != 0) {
+        if (have_base) rosetta_commit_free(&base);
+        rosetta_lock_release(&lock);
         return -1;
     }
-    if (roseta_load_commit(root, theirs, &theirs_commit) != 0) {
-        roseta_commit_free(&ours_commit);
-        if (have_base) roseta_commit_free(&base);
-        roseta_lock_release(&lock);
+    if (rosetta_load_commit(root, theirs, &theirs_commit) != 0) {
+        rosetta_commit_free(&ours_commit);
+        if (have_base) rosetta_commit_free(&base);
+        rosetta_lock_release(&lock);
         return -1;
     }
-    RosetaEntries merged = {0};
-    RosetaHashTable seen;
-    roseta_hash_table_init(&seen);
+    RosettaEntries merged = {0};
+    RosettaHashTable seen;
+    rosetta_hash_table_init(&seen);
     int conflicts = 0, result = 0;
     puts("Merging changes...");
     for (int pass = 0; pass < 3 && result == 0; ++pass) {
-        const RosetaEntries *source = pass == 0 ? &ours_commit.entries
+        const RosettaEntries *source = pass == 0 ? &ours_commit.entries
                                     : pass == 1 ? &theirs_commit.entries
                                                 : &base.entries;
         if (pass == 2 && !have_base) break;
@@ -1514,24 +1514,24 @@ int roseta_merge(const char *root, const char *name)
             if (result != 0) break;
         }
     }
-    roseta_hash_table_free(&seen);
+    rosetta_hash_table_free(&seen);
     if (result != 0) {
-        roseta_entries_free(&merged);
-        roseta_commit_free(&ours_commit);
-        roseta_commit_free(&theirs_commit);
-        if (have_base) roseta_commit_free(&base);
-        roseta_lock_release(&lock);
+        rosetta_entries_free(&merged);
+        rosetta_commit_free(&ours_commit);
+        rosetta_commit_free(&theirs_commit);
+        if (have_base) rosetta_commit_free(&base);
+        rosetta_lock_release(&lock);
         return -1;
     }
     if (conflicts > 0) {
         printf("Merge stopped: %d file%s changed in both branches. Nothing was changed.\n", conflicts,
                conflicts == 1 ? "" : "s");
         puts("Resolve them by hand, then run the merge again.");
-        roseta_entries_free(&merged);
-        roseta_commit_free(&ours_commit);
-        roseta_commit_free(&theirs_commit);
-        if (have_base) roseta_commit_free(&base);
-        roseta_lock_release(&lock);
+        rosetta_entries_free(&merged);
+        rosetta_commit_free(&ours_commit);
+        rosetta_commit_free(&theirs_commit);
+        if (have_base) rosetta_commit_free(&base);
+        rosetta_lock_release(&lock);
         return -1;
     }
 
@@ -1542,22 +1542,22 @@ int roseta_merge(const char *root, const char *name)
     char id[65];
     if (built == 0) built = publish_commit(root, &record, id);
     free(record.data);
-    roseta_entries_free(&merged);
-    roseta_commit_free(&ours_commit);
-    roseta_commit_free(&theirs_commit);
-    if (have_base) roseta_commit_free(&base);
-    if (built != 0) { roseta_lock_release(&lock); return -1; }
+    rosetta_entries_free(&merged);
+    rosetta_commit_free(&ours_commit);
+    rosetta_commit_free(&theirs_commit);
+    if (have_base) rosetta_commit_free(&base);
+    if (built != 0) { rosetta_lock_release(&lock); return -1; }
 
     char index_path[PATH_MAX], head_path[PATH_MAX], marker_path[PATH_MAX];
-    if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0 ||
-        metadata_path(root, ".roseta/refs/HEAD", head_path, sizeof(head_path)) != 0 ||
-        metadata_path(root, ".roseta/journal.log", marker_path, sizeof(marker_path)) != 0) {
-        roseta_lock_release(&lock);
+    if (metadata_path(root, ".rosetta/index", index_path, sizeof(index_path)) != 0 ||
+        metadata_path(root, ".rosetta/refs/HEAD", head_path, sizeof(head_path)) != 0 ||
+        metadata_path(root, ".rosetta/journal.log", marker_path, sizeof(marker_path)) != 0) {
+        rosetta_lock_release(&lock);
         return -1;
     }
     char *saved_index;
     size_t saved_length;
-    if (read_file(index_path, &saved_index, &saved_length) != 0) { roseta_lock_release(&lock); return -1; }
+    if (read_file(index_path, &saved_index, &saved_length) != 0) { rosetta_lock_release(&lock); return -1; }
     Buffer transaction = {0};
     if (append_text(&transaction, ours) != 0 || append_text(&transaction, "\n") != 0 ||
         append_text(&transaction, id) != 0 || append_text(&transaction, "\n") != 0 ||
@@ -1567,7 +1567,7 @@ int roseta_merge(const char *root, const char *name)
         free(transaction.data);
         free(saved_index);
         (void)unlink(marker_path);
-        roseta_lock_release(&lock);
+        rosetta_lock_release(&lock);
         return -1;
     }
     free(transaction.data);
@@ -1575,47 +1575,47 @@ int roseta_merge(const char *root, const char *name)
     int written = snprintf(head_value, sizeof(head_value), "%s\n", id);
     if (written < 0 || (size_t)written >= sizeof(head_value) || atomic_write(head_path, head_value, (size_t)written) != 0) {
         free(saved_index);
-        (void)roseta_recover(root);
-        roseta_lock_release(&lock);
+        (void)rosetta_recover(root);
+        rosetta_lock_release(&lock);
         return -1;
     }
     (void)unlink(marker_path);
     (void)advance_current_branch(root, id);
-    (void)roseta_undo_push(root, message, saved_index, saved_length, ours);
+    (void)rosetta_undo_push(root, message, saved_index, saved_length, ours);
     free(saved_index);
-    roseta_lock_release(&lock);
+    rosetta_lock_release(&lock);
     printf("Merged '%s' into your current branch as %.12s.\n", name, id);
     return 0;
 }
 
-int roseta_commit_preview(const char *root, const char *message)
+int rosetta_commit_preview(const char *root, const char *message)
 {
     if (message == NULL || message[0] == '\0') return -1;
     char index_path[PATH_MAX], head[65];
-    RosetaStageQueue staged;
-    roseta_stage_queue_init(&staged);
-    if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0 ||
+    RosettaStageQueue staged;
+    rosetta_stage_queue_init(&staged);
+    if (metadata_path(root, ".rosetta/index", index_path, sizeof(index_path)) != 0 ||
         load_stage_queue(index_path, &staged) != 0 || read_head(root, head) != 0 || staged.count == 0) {
-        roseta_stage_queue_free(&staged);
+        rosetta_stage_queue_free(&staged);
         return -1;
     }
-    RosetaEntries before = {0}, after = {0};
+    RosettaEntries before = {0}, after = {0};
     if (head[0] != '\0') {
-        RosetaCommit current;
-        if (roseta_load_commit(root, head, &current) != 0) { roseta_stage_queue_free(&staged); return -1; }
+        RosettaCommit current;
+        if (rosetta_load_commit(root, head, &current) != 0) { rosetta_stage_queue_free(&staged); return -1; }
         for (size_t i = 0; i < current.entries.count; ++i) {
             if (entries_set(&before, current.entries.items[i].path, current.entries.items[i].hash) != 0) {
-                roseta_commit_free(&current); roseta_stage_queue_free(&staged); roseta_entries_free(&before); return -1;
+                rosetta_commit_free(&current); rosetta_stage_queue_free(&staged); rosetta_entries_free(&before); return -1;
             }
         }
-        roseta_commit_free(&current);
+        rosetta_commit_free(&current);
     }
     for (size_t i = 0; i < before.count; ++i)
         if (entries_set(&after, before.items[i].path, before.items[i].hash) != 0) {
-            roseta_stage_queue_free(&staged); roseta_entries_free(&before); roseta_entries_free(&after); return -1;
+            rosetta_stage_queue_free(&staged); rosetta_entries_free(&before); rosetta_entries_free(&after); return -1;
         }
     if (entries_apply_queue(&after, &staged) != 0) {
-        roseta_stage_queue_free(&staged); roseta_entries_free(&before); roseta_entries_free(&after); return -1;
+        rosetta_stage_queue_free(&staged); rosetta_entries_free(&before); rosetta_entries_free(&after); return -1;
     }
     size_t added = 0, changed = 0, removed = 0;
     for (size_t i = 0; i < after.count; ++i) {
@@ -1627,46 +1627,46 @@ int roseta_commit_preview(const char *root, const char *message)
         if (entry_index(&after, before.items[i].path) == after.count) removed++;
     printf("Dry run: %zu file(s) added, %zu changed, %zu removed. No changes were saved.\n",
            added, changed, removed);
-    roseta_stage_queue_free(&staged);
-    roseta_entries_free(&before);
-    roseta_entries_free(&after);
+    rosetta_stage_queue_free(&staged);
+    rosetta_entries_free(&before);
+    rosetta_entries_free(&after);
     return 0;
 }
 
-int roseta_log_limit(const char *root, size_t limit)
+int rosetta_log_limit(const char *root, size_t limit)
 {
     char id[65];
-    (void)roseta_theme_init(root);
+    (void)rosetta_theme_init(root);
     if (read_head(root, id) != 0) return -1;
     if (id[0] == '\0') { puts("No commits yet."); return 0; }
     size_t count = 0;
     while (id[0] != '\0' && (limit == 0 || count < limit)) {
         if (++count > 100000) return -1;
-        RosetaCommit commit;
-        if (roseta_load_commit(root, id, &commit) != 0) return -1;
+        RosettaCommit commit;
+        if (rosetta_load_commit(root, id, &commit) != 0) return -1;
         time_t value = (time_t)commit.timestamp;
         struct tm *tm_value = localtime(&value);
         char date[64] = "unknown date";
         if (tm_value != NULL && strftime(date, sizeof(date), "%Y-%m-%d %H:%M:%S", tm_value) == 0) strcpy(date, "unknown date");
         printf("%scommit %.12s%s\nDate: %s\nAuthor: %s\n\n    %s\n\n",
-               roseta_theme_label(ROSETA_LABEL_HEADER), commit.id, roseta_theme_reset(),
+               rosetta_theme_label(ROSETTA_LABEL_HEADER), commit.id, rosetta_theme_reset(),
                date, commit.author, commit.message);
         memcpy(id, commit.parent, sizeof(id));
-        roseta_commit_free(&commit);
+        rosetta_commit_free(&commit);
     }
     return 0;
 }
 
-int roseta_log(const char *root)
+int rosetta_log(const char *root)
 {
-    return roseta_log_limit(root, 0);
+    return rosetta_log_limit(root, 0);
 }
 
-static const char *entry_status(const RosetaStageQueue *staged, const RosetaEntries *committed, const char *path, const char *hash)
+static const char *entry_status(const RosettaStageQueue *staged, const RosettaEntries *committed, const char *path, const char *hash)
 {
-    size_t staged_index = roseta_stage_queue_find(staged, path);
+    size_t staged_index = rosetta_stage_queue_find(staged, path);
     if (staged_index < staged->count) {
-        const RosetaEntry *entry = roseta_stage_queue_at_const(staged, staged_index);
+        const RosettaEntry *entry = rosetta_stage_queue_at_const(staged, staged_index);
         return !entry->deleted && strcmp(entry->hash, hash) != 0
                    ? "staged (working copy modified)" : "staged";
     }
@@ -1692,7 +1692,7 @@ static int list_names(const char *directory, char ***names, size_t *count)
     size_t used = 0;
     errno = 0;
     while ((entry = readdir(stream)) != NULL) {
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0 || strcmp(entry->d_name, ".roseta") == 0) continue;
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0 || strcmp(entry->d_name, ".rosetta") == 0) continue;
         char **next = realloc(items, (used + 1) * sizeof(*items));
         if (next == NULL) { closedir(stream); for (size_t i=0;i<used;i++) free(items[i]); free(items); return -1; }
         items = next;
@@ -1734,9 +1734,10 @@ static int path_missing(const char *root, const char *relative_path)
 }
 
 typedef struct {
-    const RosetaTreeOptions *options;
+    const RosettaTreeOptions *options;
     int first_json_item;
     size_t items;
+    RosettaRepoSummary *summary;
 } TreeOutput;
 
 static void print_json_string(const char *text)
@@ -1752,7 +1753,16 @@ static void print_json_string(const char *text)
 
 static void tree_item(TreeOutput *output, const char *path, const char *status, unsigned long long size, unsigned int depth, int directory)
 {
-    const RosetaTreeOptions *options = output->options;
+    if (output->summary != NULL) {
+        if (!directory) {
+            if (strncmp(status, "staged", 6) == 0) output->summary->staged_count++;
+            else if (strncmp(status, "modified", 8) == 0) output->summary->modified_count++;
+            else if (strcmp(status, "untracked") == 0) output->summary->untracked_count++;
+        }
+        output->items++;
+        return;
+    }
+    const RosettaTreeOptions *options = output->options;
     if (options->status_only && (strcmp(status, "committed") == 0 || strcmp(status, "directory") == 0)) return;
 
     /*
@@ -1779,15 +1789,15 @@ static void tree_item(TreeOutput *output, const char *path, const char *status, 
     }
     for (unsigned int level = 0; level < depth; ++level) printf("  ");
     const char *colour;
-    const char *reset = roseta_theme_reset();
+    const char *reset = rosetta_theme_reset();
     if (directory) {
-        colour = roseta_theme_label(ROSETA_LABEL_HEADER);
+        colour = rosetta_theme_label(ROSETTA_LABEL_HEADER);
         printf("%s%s/%s", colour, label, reset);
     } else {
-        if (strncmp(status, "staged", 6) == 0) colour = roseta_theme_label(ROSETA_LABEL_STAGED);
-        else if (strncmp(status, "modified", 8) == 0) colour = roseta_theme_label(ROSETA_LABEL_MODIFIED);
-        else if (strcmp(status, "committed") == 0) colour = roseta_theme_label(ROSETA_LABEL_COMMITTED);
-        else colour = roseta_theme_label(ROSETA_LABEL_UNTRACKED);
+        if (strncmp(status, "staged", 6) == 0) colour = rosetta_theme_label(ROSETTA_LABEL_STAGED);
+        else if (strncmp(status, "modified", 8) == 0) colour = rosetta_theme_label(ROSETTA_LABEL_MODIFIED);
+        else if (strcmp(status, "committed") == 0) colour = rosetta_theme_label(ROSETTA_LABEL_COMMITTED);
+        else colour = rosetta_theme_label(ROSETTA_LABEL_UNTRACKED);
         if (strcmp(status, "staged deletion") == 0) printf("%s[staged]%s %s (deleted)", colour, reset, label);
         else if (strcmp(status, "modified deletion") == 0) printf("%s[modified]%s %s (deleted)", colour, reset, label);
         else printf("%s[%s]%s %s", colour, status, reset, label);
@@ -1797,7 +1807,7 @@ static void tree_item(TreeOutput *output, const char *path, const char *status, 
     output->items++;
 }
 
-static int print_tree(const char *root, const char *relative_dir, const RosetaStageQueue *staged, const RosetaEntries *committed, unsigned int depth, TreeOutput *output)
+static int print_tree(const char *root, const char *relative_dir, const RosettaStageQueue *staged, const RosettaEntries *committed, unsigned int depth, TreeOutput *output)
 {
     if (depth > 128) return -1;
     char directory[PATH_MAX];
@@ -1824,10 +1834,10 @@ static int print_tree(const char *root, const char *relative_dir, const RosetaSt
                 return -1;
             }
         } else if (S_ISREG(status.st_mode)) {
-            size_t staged_index = roseta_stage_queue_find(staged, path);
+            size_t staged_index = rosetta_stage_queue_find(staged, path);
             const char *status_label;
             char hash[65];
-            if (staged_index < staged->count && roseta_stage_queue_at_const(staged, staged_index)->deleted) {
+            if (staged_index < staged->count && rosetta_stage_queue_at_const(staged, staged_index)->deleted) {
                 status_label = "staged deletion";
             } else {
                 if (hash_file(full, hash) != 0) { for(size_t j=i;j<count;j++) free(names[j]); free(names); return -1; }
@@ -1842,7 +1852,7 @@ static int print_tree(const char *root, const char *relative_dir, const RosetaSt
     free(names);
     if (relative_dir[0] == '\0') {
         for (size_t i = 0; i < staged->count; ++i) {
-            const RosetaEntry *entry = roseta_stage_queue_at_const(staged, i);
+            const RosettaEntry *entry = rosetta_stage_queue_at_const(staged, i);
             if (entry->deleted) {
                 int missing = path_missing(root, entry->path);
                 if (missing < 0) return -1;
@@ -1856,7 +1866,7 @@ static int print_tree(const char *root, const char *relative_dir, const RosetaSt
                 tree_item(output, entry->path, "modified deletion", 0, depth, 0);
         }
         for (size_t i = 0; i < committed->count; ++i) {
-            if (roseta_stage_queue_find(staged, committed->items[i].path) < staged->count) continue;
+            if (rosetta_stage_queue_find(staged, committed->items[i].path) < staged->count) continue;
             int missing = path_missing(root, committed->items[i].path);
             if (missing < 0) return -1;
             if (missing > 0 && (!output->options->max_depth_set || depth <= output->options->depth))
@@ -1866,24 +1876,24 @@ static int print_tree(const char *root, const char *relative_dir, const RosetaSt
     return 0;
 }
 
-int roseta_tree_with_options(const char *root, const RosetaTreeOptions *options)
+int rosetta_tree_with_options(const char *root, const RosettaTreeOptions *options)
 {
     char index_path[PATH_MAX], head[65];
-    (void)roseta_theme_init(root);
-    RosetaStageQueue staged;
-    roseta_stage_queue_init(&staged);
-    RosetaEntries committed = {0};
-    if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0 ||
-        load_stage_queue(index_path, &staged) != 0 || read_head(root, head) != 0) { roseta_stage_queue_free(&staged); return -1; }
+    (void)rosetta_theme_init(root);
+    RosettaStageQueue staged;
+    rosetta_stage_queue_init(&staged);
+    RosettaEntries committed = {0};
+    if (metadata_path(root, ".rosetta/index", index_path, sizeof(index_path)) != 0 ||
+        load_stage_queue(index_path, &staged) != 0 || read_head(root, head) != 0) { rosetta_stage_queue_free(&staged); return -1; }
     if (head[0] != '\0') {
-        RosetaCommit last;
-        if (roseta_load_commit(root, head, &last) != 0) { roseta_stage_queue_free(&staged); return -1; }
+        RosettaCommit last;
+        if (rosetta_load_commit(root, head, &last) != 0) { rosetta_stage_queue_free(&staged); return -1; }
         committed = last.entries;
         last.entries.items = NULL;
         last.entries.count = 0;
-        roseta_commit_free(&last);
+        rosetta_commit_free(&last);
     }
-    TreeOutput output = {options, 1, 0};
+    TreeOutput output = {options, 1, 0, NULL};
     if (options->json) putchar('[');
     int result = print_tree(root, "", &staged, &committed, 0, &output);
     if (options->json) puts("]");
@@ -1892,15 +1902,68 @@ int roseta_tree_with_options(const char *root, const RosetaTreeOptions *options)
         if (options->max_depth_set) printf("No changes within depth %u.\n", options->depth);
         else puts("No changes since your last save.");
     }
-    roseta_stage_queue_free(&staged);
-    roseta_entries_free(&committed);
+    rosetta_stage_queue_free(&staged);
+    rosetta_entries_free(&committed);
     return result;
 }
 
-int roseta_tree(const char *root)
+int rosetta_tree(const char *root)
 {
-    const RosetaTreeOptions options = {0};
-    return roseta_tree_with_options(root, &options);
+    const RosettaTreeOptions options = {0};
+    return rosetta_tree_with_options(root, &options);
+}
+
+int rosetta_current_branch(const char *root, char *branch, size_t capacity)
+{
+    if (root == NULL || branch == NULL || capacity == 0) return -1;
+    int have = current_branch(root, branch, capacity);
+    if (have < 0) return -1;
+    if (have == 0) return 0;
+    char head[65];
+    if (read_head(root, head) != 0) return -1;
+    snprintf(branch, capacity, "%s", head[0] != '\0' ? "detached" : "main");
+    return 0;
+}
+
+int rosetta_repo_summary(const char *root, RosettaRepoSummary *summary)
+{
+    if (root == NULL || summary == NULL) return -1;
+    memset(summary, 0, sizeof(*summary));
+    char index_path[PATH_MAX], head[65];
+    RosettaStageQueue staged;
+    rosetta_stage_queue_init(&staged);
+    RosettaEntries committed = {0};
+    if (metadata_path(root, ".rosetta/index", index_path, sizeof(index_path)) != 0 ||
+        load_stage_queue(index_path, &staged) != 0 || read_head(root, head) != 0) {
+        rosetta_stage_queue_free(&staged);
+        return -1;
+    }
+    int have_branch = current_branch(root, summary->branch, sizeof(summary->branch));
+    if (have_branch != 0)
+        snprintf(summary->branch, sizeof(summary->branch), "%s", head[0] != '\0' ? "detached" : "main");
+
+    char id[65];
+    memcpy(id, head, sizeof(id));
+    while (id[0] != '\0' && summary->commit_count < 100000) {
+        RosettaCommit commit;
+        if (rosetta_load_commit(root, id, &commit) != 0) break;
+        if (summary->commit_count == 0) {
+            summary->last_commit_time = commit.timestamp;
+            committed = commit.entries;
+            commit.entries.items = NULL;
+            commit.entries.count = 0;
+        }
+        summary->commit_count++;
+        memcpy(id, commit.parent, sizeof(id));
+        rosetta_commit_free(&commit);
+    }
+
+    RosettaTreeOptions options = {0};
+    TreeOutput output = {&options, 1, 0, summary};
+    int result = print_tree(root, "", &staged, &committed, 0, &output);
+    rosetta_stage_queue_free(&staged);
+    rosetta_entries_free(&committed);
+    return result;
 }
 
 static int status_matches(const char *filter, const char *label)
@@ -1911,8 +1974,8 @@ static int status_matches(const char *filter, const char *label)
     return 0;
 }
 
-static int find_files(const char *root, const char *relative_dir, const RosetaStageQueue *staged,
-                      const RosetaEntries *committed, const RosetaFindOptions *options, size_t *matches)
+static int find_files(const char *root, const char *relative_dir, const RosettaStageQueue *staged,
+                      const RosettaEntries *committed, const RosettaFindOptions *options, size_t *matches)
 {
     char directory[PATH_MAX];
     if (relative_dir[0] == '\0') memcpy(directory, root, strlen(root) + 1);
@@ -1955,30 +2018,30 @@ static int find_files(const char *root, const char *relative_dir, const RosetaSt
     return 0;
 }
 
-int roseta_find(const char *root, const RosetaFindOptions *options)
+int rosetta_find(const char *root, const RosettaFindOptions *options)
 {
     if (root == NULL || options == NULL) return -1;
     if ((options->has_larger_than && options->has_smaller_than && options->larger_than >= options->smaller_than) ||
         (options->status != NULL && strcmp(options->status, "staged") != 0 && strcmp(options->status, "committed") != 0 &&
          strcmp(options->status, "modified") != 0 && strcmp(options->status, "untracked") != 0)) return -1;
     char index_path[PATH_MAX], head[65];
-    RosetaStageQueue staged;
-    roseta_stage_queue_init(&staged);
-    RosetaEntries committed = {0};
-    if (metadata_path(root, ".roseta/index", index_path, sizeof(index_path)) != 0 ||
-        load_stage_queue(index_path, &staged) != 0 || read_head(root, head) != 0) { roseta_stage_queue_free(&staged); return -1; }
+    RosettaStageQueue staged;
+    rosetta_stage_queue_init(&staged);
+    RosettaEntries committed = {0};
+    if (metadata_path(root, ".rosetta/index", index_path, sizeof(index_path)) != 0 ||
+        load_stage_queue(index_path, &staged) != 0 || read_head(root, head) != 0) { rosetta_stage_queue_free(&staged); return -1; }
     if (head[0] != '\0') {
-        RosetaCommit last;
-        if (roseta_load_commit(root, head, &last) != 0) { roseta_stage_queue_free(&staged); return -1; }
+        RosettaCommit last;
+        if (rosetta_load_commit(root, head, &last) != 0) { rosetta_stage_queue_free(&staged); return -1; }
         committed = last.entries;
         last.entries.items = NULL;
         last.entries.count = 0;
-        roseta_commit_free(&last);
+        rosetta_commit_free(&last);
     }
     size_t matches = 0;
     int result = find_files(root, "", &staged, &committed, options, &matches);
     if (result == 0 && matches == 0) puts("No files matched those filters.");
-    roseta_stage_queue_free(&staged);
-    roseta_entries_free(&committed);
+    rosetta_stage_queue_free(&staged);
+    rosetta_entries_free(&committed);
     return result;
 }

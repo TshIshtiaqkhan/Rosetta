@@ -13,6 +13,7 @@
 #include "../ui/pager.h"
 #include "../ui/tui.h"
 #include "parser.h"
+#include "shell.h"
 
 #include <dirent.h>
 #include <ctype.h>
@@ -34,30 +35,30 @@ typedef struct {
 } CommandHelp;
 
 static const CommandHelp commands[] = {
-    {"init", "init [directory]", "Create a Roseta project here or in a directory.", "roseta init my-project"},
-    {"add", "add <file>...", "Stage files so they can be saved in a snapshot.", "roseta add notes.txt"},
-    {"remove", "remove <file>...", "Stage removal of saved files.", "roseta remove old-notes.txt"},
-    {"commit", "commit -m <message> [--background]", "Save the staged changes as a snapshot.", "roseta commit -m \"first draft\""},
-    {"log", "log [--limit N]", "Show saved snapshots, newest first.", "roseta log --limit 3"},
-    {"tree", "tree [options]", "Show project files and their current status.", "roseta tree --depth 2 --size"},
-    {"status", "status [--memory]", "Show staged, changed, and new files, or memory use.", "roseta status --memory"},
-    {"find", "find [filters]", "Find files by size, age, or status.", "roseta find --larger-than 10MB"},
-    {"diff", "diff [file] [--staged]", "Show added and removed lines since the last save.", "roseta diff notes.txt"},
-    {"size", "size [--sort]", "Show disk space used by each snapshot.", "roseta size --sort"},
-    {"branch", "branch [name]", "List branches or create one at the current snapshot.", "roseta branch feature"},
-    {"checkout", "checkout <name>", "Switch to another branch.", "roseta checkout main"},
-    {"merge", "merge <name>", "Combine another branch into the current one.", "roseta merge feature"},
-    {"gc", "gc", "Remove saved objects that nothing references.", "roseta gc"},
-    {"login", "login <name>", "Set the author name used on new snapshots.", "roseta login ada"},
-    {"whoami", "whoami", "Show the author name used on new snapshots.", "roseta whoami"},
-    {"undo", "undo [--dry-run]", "Undo your last add, remove, or commit.", "roseta undo --dry-run"},
-    {"jobs", "jobs", "Show background commits in the order they will run.", "roseta jobs"},
-    {"theme", "theme [name|preview|list]", "Choose a color theme for labels and headings.", "roseta theme forest"},
-    {"doctor", "doctor", "Check the project for missing or damaged data.", "roseta doctor"},
-    {"bench", "bench", "Time snapshots at several file sizes.", "roseta bench"},
-    {"autosave", "autosave on|off|status [--every <duration>]", "Save a snapshot automatically when files change.", "roseta autosave on --every 10m"},
-    {"tui", "tui", "Open the three-panel terminal view.", "roseta tui"},
-    {"shell", "shell", "Start the interactive shell with cd, pwd, and ls.", "roseta shell"},
+    {"init", "init [directory]", "Create a Rosetta project here or in a directory.", "rosetta init my-project"},
+    {"add", "add <file>...", "Stage files so they can be saved in a snapshot.", "rosetta add notes.txt"},
+    {"remove", "remove <file>...", "Stage removal of saved files.", "rosetta remove old-notes.txt"},
+    {"commit", "commit -m <message> [--background]", "Save the staged changes as a snapshot.", "rosetta commit -m \"first draft\""},
+    {"log", "log [--limit N]", "Show saved snapshots, newest first.", "rosetta log --limit 3"},
+    {"tree", "tree [options]", "Show project files and their current status.", "rosetta tree --depth 2 --size"},
+    {"status", "status [--memory]", "Show staged, changed, and new files, or memory use.", "rosetta status --memory"},
+    {"find", "find [filters]", "Find files by size, age, or status.", "rosetta find --larger-than 10MB"},
+    {"diff", "diff [file] [--staged]", "Show added and removed lines since the last save.", "rosetta diff notes.txt"},
+    {"size", "size [--sort]", "Show disk space used by each snapshot.", "rosetta size --sort"},
+    {"branch", "branch [name]", "List branches or create one at the current snapshot.", "rosetta branch feature"},
+    {"checkout", "checkout <name>", "Switch to another branch.", "rosetta checkout main"},
+    {"merge", "merge <name>", "Combine another branch into the current one.", "rosetta merge feature"},
+    {"gc", "gc", "Remove saved objects that nothing references.", "rosetta gc"},
+    {"login", "login <name>", "Set the author name used on new snapshots.", "rosetta login ada"},
+    {"whoami", "whoami", "Show the author name used on new snapshots.", "rosetta whoami"},
+    {"undo", "undo [--dry-run]", "Undo your last add, remove, or commit.", "rosetta undo --dry-run"},
+    {"jobs", "jobs", "Show background commits in the order they will run.", "rosetta jobs"},
+    {"theme", "theme [name|preview|list]", "Choose a color theme for labels and headings.", "rosetta theme forest"},
+    {"doctor", "doctor", "Check the project for missing or damaged data.", "rosetta doctor"},
+    {"bench", "bench", "Time snapshots at several file sizes.", "rosetta bench"},
+    {"autosave", "autosave on|off|status [--every <duration>]", "Save a snapshot automatically when files change.", "rosetta autosave on --every 10m"},
+    {"tui", "tui", "Open the three-panel terminal view.", "rosetta tui"},
+    {"shell", "shell [--quiet] [--animate]", "Start the interactive Rosetta mini-shell.", "rosetta shell --quiet"},
 };
 
 static const CommandHelp *lookup_command(const char *name)
@@ -69,25 +70,25 @@ static const CommandHelp *lookup_command(const char *name)
 
 static void usage(FILE *stream)
 {
-    fprintf(stream, "Usage: roseta <command> [arguments]\nUse 'roseta help' to see commands and examples.\n");
+    fprintf(stream, "Usage: rosetta <command> [arguments]\nUse 'rosetta help' to see commands and examples.\n");
 }
 
 static void help(void)
 {
-    puts("Roseta saves and shows snapshots of your project.\n");
+    puts("Rosetta saves and shows snapshots of your project.\n");
     for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); ++i)
-        printf("roseta %s\n  %s\n  Example: %s\n", commands[i].usage, commands[i].explanation, commands[i].example);
-    puts("Interactive mode: type commands at the roseta> prompt. Use Ctrl-D or 'exit' to leave.");
+        printf("rosetta %s\n  %s\n  Example: %s\n", commands[i].usage, commands[i].explanation, commands[i].example);
+    puts("Interactive mode: shell commands run directly; prefix VCS commands with 'rosetta <command>'. Use Ctrl-D or 'exit' to leave.");
 }
 
 static int help_command(const char *name)
 {
     const CommandHelp *command = lookup_command(name);
     if (command == NULL) {
-        fprintf(stderr, "I don't know a command called '%s'. Try 'roseta help'.\n", name);
+        fprintf(stderr, "I don't know a command called '%s'. Try 'rosetta help'.\n", name);
         return 2;
     }
-    printf("roseta %s\n  %s\n  Example: %s\n", command->usage, command->explanation, command->example);
+    printf("rosetta %s\n  %s\n  Example: %s\n", command->usage, command->explanation, command->example);
     return 0;
 }
 
@@ -114,12 +115,12 @@ static int ask_line(const char *question, char *answer, size_t capacity)
 
 static int open_repository(char root[PATH_MAX])
 {
-    if (roseta_find_root(root, PATH_MAX) != 0) {
-        fprintf(stderr, "No Roseta repository found. Run 'roseta init' first.\n");
+    if (rosetta_find_root(root, PATH_MAX) != 0) {
+        fprintf(stderr, "No Rosetta repository found. Run 'rosetta init' first.\n");
         return -1;
     }
-    if (roseta_recover(root) != 0) {
-        fprintf(stderr, "Could not recover an interrupted commit. Inspect .roseta/journal.log before continuing.\n");
+    if (rosetta_recover(root) != 0) {
+        fprintf(stderr, "Could not recover an interrupted commit. Inspect .rosetta/journal.log before continuing.\n");
         return -1;
     }
     return 0;
@@ -129,7 +130,7 @@ static int do_init(const char *path)
 {
     char current[PATH_MAX];
     const char *target = path != NULL ? path : getcwd(current, sizeof(current));
-    if (target == NULL || roseta_init(target) != 0) {
+    if (target == NULL || rosetta_init(target) != 0) {
         fprintf(stderr, "Could not initialize repository. Check the directory and permissions.\n");
         return 1;
     }
@@ -139,19 +140,19 @@ static int do_init(const char *path)
 
 static int do_commit(const char *root, const char *message, int dry_run, int background, int interactive)
 {
-    int staged = roseta_has_staged(root);
+    int staged = rosetta_has_staged(root);
     if (staged < 0) {
-        fprintf(stderr, "Could not read the staging area. Inspect .roseta/index before continuing.\n");
+        fprintf(stderr, "Could not read the staging area. Inspect .rosetta/index before continuing.\n");
         return 1;
     }
     if (staged == 0) {
-        puts("Nothing is staged. Add a file with 'roseta add <file>' first.");
+        puts("Nothing is staged. Add a file with 'rosetta add <file>' first.");
         return 1;
     }
-    char answer[ROSETA_INTENT_ARGUMENT];
+    char answer[ROSETTA_INTENT_ARGUMENT];
     if (message == NULL || message[0] == '\0') {
         if (!interactive) {
-            fprintf(stderr, "Add a message with -m \"your note\". For example: roseta commit -m \"first draft\"\n");
+            fprintf(stderr, "Add a message with -m \"your note\". For example: rosetta commit -m \"first draft\"\n");
             return 2;
         }
         if (ask_line("What would you like the snapshot message to say? ", answer, sizeof(answer)) != 0 || answer[0] == '\0') {
@@ -161,21 +162,21 @@ static int do_commit(const char *root, const char *message, int dry_run, int bac
         message = answer;
     }
     if (background) {
-        if (roseta_commit_background(root, message) != 0) {
+        if (rosetta_commit_background(root, message) != 0) {
             fprintf(stderr, "Could not start the background commit.\n");
             return 1;
         }
         return 0;
     }
     if (dry_run) {
-        if (roseta_commit_preview(root, message) != 0) {
+        if (rosetta_commit_preview(root, message) != 0) {
             fprintf(stderr, "Could not preview the commit. Stage at least one file first.\n");
             return 1;
         }
         return 0;
     }
     char id[65];
-    if (roseta_commit(root, message, id) != 0) {
+    if (rosetta_commit(root, message, id) != 0) {
         fprintf(stderr, "Could not create commit. Add files first and provide a message.\n");
         return 1;
     }
@@ -183,7 +184,7 @@ static int do_commit(const char *root, const char *message, int dry_run, int bac
     return 0;
 }
 
-static int parse_find_args(int argc, char **argv, RosetaFindOptions *options)
+static int parse_find_args(int argc, char **argv, RosettaFindOptions *options)
 {
     memset(options, 0, sizeof(*options));
     for (int i = 1; i < argc; i += 2) {
@@ -191,13 +192,13 @@ static int parse_find_args(int argc, char **argv, RosetaFindOptions *options)
         const char *flag = argv[i];
         const char *value = argv[i + 1];
         if (strcmp(flag, "--larger-than") == 0) {
-            if (roseta_parse_size(value, &options->larger_than) != 0) return -1;
+            if (rosetta_parse_size(value, &options->larger_than) != 0) return -1;
             options->has_larger_than = 1;
         } else if (strcmp(flag, "--smaller-than") == 0) {
-            if (roseta_parse_size(value, &options->smaller_than) != 0) return -1;
+            if (rosetta_parse_size(value, &options->smaller_than) != 0) return -1;
             options->has_smaller_than = 1;
         } else if (strcmp(flag, "--modified-within") == 0) {
-            if (roseta_parse_age(value, time(NULL), &options->modified_after) != 0) return -1;
+            if (rosetta_parse_age(value, time(NULL), &options->modified_after) != 0) return -1;
             options->has_modified_after = 1;
         } else if (strcmp(flag, "--status") == 0) {
             options->status = value;
@@ -208,7 +209,7 @@ static int parse_find_args(int argc, char **argv, RosetaFindOptions *options)
     return 0;
 }
 
-static int parse_tree_args(int argc, char **argv, RosetaTreeOptions *options, int *watch,
+static int parse_tree_args(int argc, char **argv, RosettaTreeOptions *options, int *watch,
                            unsigned int *interval_ms)
 {
     memset(options, 0, sizeof(*options));
@@ -311,47 +312,47 @@ static int parse_commit_args(int argc, char **argv, int *dry_run, int *backgroun
 }
 
 static int run_command(int argc, char **argv, int interactive);
-static int interactive_shell(void);
+static int interactive_shell(int quiet, int animate);
 
 static int do_log(const char *root, size_t limit, int has_limit, int graph)
 {
-    (void)roseta_theme_init(root);
-    RosetaPager pager;
-    int paged = roseta_pager_begin(&pager);
-    int result = graph ? roseta_log_graph(root, has_limit ? limit : 0)
-                       : roseta_log_limit(root, has_limit ? limit : 0);
+    (void)rosetta_theme_init(root);
+    RosettaPager pager;
+    int paged = rosetta_pager_begin(&pager);
+    int result = graph ? rosetta_log_graph(root, has_limit ? limit : 0)
+                       : rosetta_log_limit(root, has_limit ? limit : 0);
     if (result != 0) {
-        if (paged == 0) (void)roseta_pager_end(&pager);
+        if (paged == 0) (void)rosetta_pager_end(&pager);
         fprintf(stderr, "Could not read commit history.\n");
         return 1;
     }
     if (graph) puts("The lines show how snapshots connect. Labels mark branches.");
     else puts("This is the history of your saved versions.");
-    if (paged == 0) (void)roseta_pager_end(&pager);
+    if (paged == 0) (void)rosetta_pager_end(&pager);
     return 0;
 }
 
-static int do_tree(const char *root, const RosetaTreeOptions *options, int announce)
+static int do_tree(const char *root, const RosettaTreeOptions *options, int announce)
 {
-    (void)roseta_theme_init(root);
-    RosetaPager pager;
-    int paged = roseta_pager_begin(&pager);
-    int result = roseta_tree_with_options(root, options);
+    (void)rosetta_theme_init(root);
+    RosettaPager pager;
+    int paged = rosetta_pager_begin(&pager);
+    int result = rosetta_tree_with_options(root, options);
     if (result == 0 && !options->json && announce && !options->status_only)
         puts("The labels show which files are saved, staged, changed, or new.");
-    if (paged == 0) (void)roseta_pager_end(&pager);
+    if (paged == 0) (void)rosetta_pager_end(&pager);
     return result == 0 ? 0 : 1;
 }
 
 static int do_theme(const char *root, const char *argument)
 {
-    return roseta_theme_command(root, argument) == 0 ? 0 : 1;
+    return rosetta_theme_command(root, argument) == 0 ? 0 : 1;
 }
 
 static int do_autosave(const char *root, int argc, char **argv)
 {
     if (argc < 2) {
-        fprintf(stderr, "Use 'roseta autosave on --every 10m', 'roseta autosave off', or 'roseta autosave status'.\n");
+        fprintf(stderr, "Use 'rosetta autosave on --every 10m', 'rosetta autosave off', or 'rosetta autosave status'.\n");
         return 2;
     }
     const char *action = argv[1];
@@ -363,11 +364,11 @@ static int do_autosave(const char *root, int argc, char **argv)
     }
     if (strcmp(action, "status") == 0) {
         if (argc != 2) { usage(stderr); return 2; }
-        return roseta_autosave_status(root) == 0 ? 0 : 1;
+        return rosetta_autosave_status(root) == 0 ? 0 : 1;
     }
     if (strcmp(action, "off") == 0) {
         if (argc != 2) { usage(stderr); return 2; }
-        if (roseta_autosave_off(root) != 0) {
+        if (rosetta_autosave_off(root) != 0) {
             fprintf(stderr, "Could not stop auto-save.\n");
             return 1;
         }
@@ -386,7 +387,7 @@ static int do_autosave(const char *root, int argc, char **argv)
                 return 2;
             }
         }
-        if (roseta_autosave_on(root, seconds) != 0) {
+        if (rosetta_autosave_on(root, seconds) != 0) {
             fprintf(stderr, "Could not start auto-save.\n");
             return 1;
         }
@@ -396,12 +397,12 @@ static int do_autosave(const char *root, int argc, char **argv)
     return 2;
 }
 
-static int do_find(const char *root, const RosetaFindOptions *options)
+static int do_find(const char *root, const RosettaFindOptions *options)
 {
-    RosetaPager pager;
-    int paged = roseta_pager_begin(&pager);
-    int result = roseta_find(root, options);
-    if (paged == 0) (void)roseta_pager_end(&pager);
+    RosettaPager pager;
+    int paged = rosetta_pager_begin(&pager);
+    int result = rosetta_find(root, options);
+    if (paged == 0) (void)rosetta_pager_end(&pager);
     if (result != 0) {
         fprintf(stderr, "I couldn't apply those file filters. Use sizes like 10MB, ages like 7d, or a known status.\n");
         return 2;
@@ -412,7 +413,7 @@ static int do_find(const char *root, const RosetaFindOptions *options)
 static int do_undo(int dry_run)
 {
     char label[256];
-    if (roseta_undo_last(label, sizeof(label), dry_run) != 0) {
+    if (rosetta_undo_last(label, sizeof(label), dry_run) != 0) {
         puts("There is nothing to undo.");
         return 0;
     }
@@ -426,10 +427,10 @@ static int do_undo(int dry_run)
 
 static int do_jobs(const char *root)
 {
-    RosetaPager pager;
-    int paged = roseta_pager_begin(&pager);
-    int result = roseta_jobs_list(root);
-    if (paged == 0) (void)roseta_pager_end(&pager);
+    RosettaPager pager;
+    int paged = rosetta_pager_begin(&pager);
+    int result = rosetta_jobs_list(root);
+    if (paged == 0) (void)rosetta_pager_end(&pager);
     if (result != 0) {
         fprintf(stderr, "Could not read the background job list.\n");
         return 1;
@@ -439,10 +440,10 @@ static int do_jobs(const char *root)
 
 static int do_diff(const char *root, const char *path, int staged)
 {
-    RosetaPager pager;
-    int paged = roseta_pager_begin(&pager);
-    int result = roseta_diff(root, path, staged);
-    if (paged == 0) (void)roseta_pager_end(&pager);
+    RosettaPager pager;
+    int paged = rosetta_pager_begin(&pager);
+    int result = rosetta_diff(root, path, staged);
+    if (paged == 0) (void)rosetta_pager_end(&pager);
     if (result != 0) {
         fprintf(stderr, "Could not compare that file. Check that it is tracked and the path is inside the project.\n");
         return 1;
@@ -452,10 +453,10 @@ static int do_diff(const char *root, const char *path, int staged)
 
 static int do_size(const char *root, int sort)
 {
-    RosetaPager pager;
-    int paged = roseta_pager_begin(&pager);
-    int result = roseta_size(root, sort);
-    if (paged == 0) (void)roseta_pager_end(&pager);
+    RosettaPager pager;
+    int paged = rosetta_pager_begin(&pager);
+    int result = rosetta_size(root, sort);
+    if (paged == 0) (void)rosetta_pager_end(&pager);
     if (result != 0) {
         fprintf(stderr, "Could not measure snapshot sizes.\n");
         return 1;
@@ -465,7 +466,7 @@ static int do_size(const char *root, int sort)
 
 static int do_memory(const char *root)
 {
-    if (roseta_memory_report(root) != 0) {
+    if (rosetta_memory_report(root) != 0) {
         fprintf(stderr, "Could not read the memory report.\n");
         return 1;
     }
@@ -484,12 +485,14 @@ static int explain_unavailable(const char *command, const char *phase, int inter
     return 0;
 }
 
-static int execute_intent(const RosetaIntent *intent, int interactive)
+static int execute_intent(const RosettaIntent *intent, int interactive)
 {
     if (intent->command == NULL) return 2;
     if (strcmp(intent->command, "init") == 0)
         return do_init(intent->has_argument ? intent->argument : NULL);
     if (strcmp(intent->command, "help") == 0) { help(); return 0; }
+    if (strcmp(intent->command, "shell") == 0) return interactive_shell(0, 0);
+    if (strcmp(intent->command, "shell-quiet") == 0) return interactive_shell(1, 0);
     if (strcmp(intent->command, "delete-everything") == 0) {
         puts("I won't delete everything. That is too risky. Use 'remove <file>' on one file at a time, and try a dry run first.");
         return 0;
@@ -502,8 +505,14 @@ static int execute_intent(const RosetaIntent *intent, int interactive)
      * later phase ("make it preti" -> "theme") loses its phase on the way here.
      * Recover it from the name rather than falling through to a silent exit.
      */
-    const char *reserved = roseta_reserved_phase(intent->command);
+    const char *reserved = rosetta_reserved_phase(intent->command);
     if (reserved != NULL) return explain_unavailable(intent->command, reserved, interactive);
+
+    if (strcmp(intent->command, "theme") == 0) {
+        char root_opt[PATH_MAX];
+        return do_theme(rosetta_find_root(root_opt, sizeof(root_opt)) == 0 ? root_opt : NULL,
+                        intent->has_argument ? intent->argument : NULL);
+    }
 
     char root[PATH_MAX];
     if (open_repository(root) != 0) return 1;
@@ -513,7 +522,7 @@ static int execute_intent(const RosetaIntent *intent, int interactive)
     if (strcmp(intent->command, "log") == 0)
         return do_log(root, intent->limit, intent->has_limit, 0);
     if (strcmp(intent->command, "tree") == 0 || strcmp(intent->command, "status") == 0) {
-        RosetaTreeOptions options = {0};
+        RosettaTreeOptions options = {0};
         options.depth = intent->depth;
         options.max_depth_set = intent->has_depth;
         options.show_size = intent->show_size;
@@ -527,22 +536,20 @@ static int execute_intent(const RosetaIntent *intent, int interactive)
     if (strcmp(intent->command, "diff") == 0) return do_diff(root, NULL, 0);
     if (strcmp(intent->command, "size") == 0) return do_size(root, 0);
     if (strcmp(intent->command, "status-memory") == 0) return do_memory(root);
-    if (strcmp(intent->command, "branch") == 0) return roseta_branch(root, NULL) == 0 ? 0 : 1;
-    if (strcmp(intent->command, "gc") == 0) return roseta_gc(root) == 0 ? 0 : 1;
-    if (strcmp(intent->command, "whoami") == 0) return roseta_whoami(root) == 0 ? 0 : 1;
+    if (strcmp(intent->command, "branch") == 0) return rosetta_branch(root, NULL) == 0 ? 0 : 1;
+    if (strcmp(intent->command, "gc") == 0) return rosetta_gc(root) == 0 ? 0 : 1;
+    if (strcmp(intent->command, "whoami") == 0) return rosetta_whoami(root) == 0 ? 0 : 1;
     if (strcmp(intent->command, "checkout") == 0)
-        return roseta_checkout(root, intent->has_argument ? intent->argument : "") == 0 ? 0 : 1;
+        return rosetta_checkout(root, intent->has_argument ? intent->argument : "") == 0 ? 0 : 1;
     if (strcmp(intent->command, "merge") == 0)
-        return roseta_merge(root, intent->has_argument ? intent->argument : "") == 0 ? 0 : 1;
+        return rosetta_merge(root, intent->has_argument ? intent->argument : "") == 0 ? 0 : 1;
     if (strcmp(intent->command, "login") == 0)
-        return roseta_login(root, intent->has_argument ? intent->argument : "") == 0 ? 0 : 1;
-    if (strcmp(intent->command, "theme") == 0)
-        return do_theme(root, intent->has_argument ? intent->argument : NULL);
-    if (strcmp(intent->command, "doctor") == 0) return roseta_doctor(root) == 0 ? 0 : 1;
+        return rosetta_login(root, intent->has_argument ? intent->argument : "") == 0 ? 0 : 1;
+    if (strcmp(intent->command, "doctor") == 0) return rosetta_doctor(root) == 0 ? 0 : 1;
     if (strcmp(intent->command, "autosave-on") == 0)
-        return roseta_autosave_on(root, 600) == 0 ? 0 : 1;
+        return rosetta_autosave_on(root, 600) == 0 ? 0 : 1;
     if (strcmp(intent->command, "autosave-off") == 0)
-        return roseta_autosave_off(root) == 0 ? 0 : 1;
+        return rosetta_autosave_off(root) == 0 ? 0 : 1;
     return 2;
 }
 
@@ -563,7 +570,7 @@ static int join_arguments(int argc, char **argv, char *line, size_t capacity)
 static int guided_mode(const char *line, int interactive)
 {
     if (!interactive) {
-        fprintf(stderr, "I couldn't match that command. Try 'roseta help' for examples.\n");
+        fprintf(stderr, "I couldn't match that command. Try 'rosetta help' for examples.\n");
         return 2;
     }
     char lower[1024];
@@ -582,7 +589,7 @@ static int guided_mode(const char *line, int interactive)
             puts("No changes made.");
         return 0;
     }
-    RosetaIntent intent;
+    RosettaIntent intent;
     if (ask_yes_no("Do you want to save your work? [y/N] ")) {
         memset(&intent, 0, sizeof(intent));
         intent.command = "commit";
@@ -608,9 +615,9 @@ static int guided_mode(const char *line, int interactive)
  */
 static int run_reserved(const char *name, int interactive)
 {
-    const char *phase = roseta_reserved_phase(name);
+    const char *phase = rosetta_reserved_phase(name);
     if (phase == NULL) return -1;
-    RosetaIntent intent;
+    RosettaIntent intent;
     memset(&intent, 0, sizeof(intent));
     intent.command = name;
     intent.unavailable_phase = phase;
@@ -621,25 +628,30 @@ static int handle_unknown(int argc, char **argv, int interactive)
 {
     char line[4096];
     if (join_arguments(argc, argv, line, sizeof(line)) != 0) {
-        fprintf(stderr, "That input is too long. Try 'roseta help'.\n");
+        fprintf(stderr, "That input is too long. Try 'rosetta help'.\n");
         return 2;
     }
-    RosetaIntent intent;
-    if (roseta_parse_plain_english(line, &intent)) return execute_intent(&intent, interactive);
+    RosettaIntent intent;
+    if (rosetta_parse_plain_english(line, &intent)) return execute_intent(&intent, interactive);
 
     if (strlen(argv[0]) >= 2) {
-        const char *corrected = roseta_fuzzy_command_name(argv[0]);
+        const char *corrected = rosetta_fuzzy_command_name(argv[0]);
         if (corrected != NULL) {
             char question[128];
             snprintf(question, sizeof(question), "Did you mean '%s'? [y/N] ", corrected);
             if (interactive && !ask_yes_no(question)) return 0;
             if (!interactive) printf("I think you meant '%s'. Running it.\n", corrected);
-            argv[0] = (char *)corrected;
-            return run_command(argc, argv, interactive);
+            char **replaced = malloc((size_t)(argc + 1) * sizeof(*replaced));
+            if (replaced == NULL) return 1;
+            replaced[0] = (char *)corrected;
+            for (int i = 1; i <= argc; ++i) replaced[i] = argv[i];
+            int rc = run_command(argc, replaced, interactive);
+            free(replaced);
+            return rc;
         }
     }
 
-    const char *phrase = roseta_fuzzy_phrase(line);
+    const char *phrase = rosetta_fuzzy_phrase(line);
     if (phrase != NULL) {
         memset(&intent, 0, sizeof(intent));
         intent.command = phrase;
@@ -669,37 +681,44 @@ static int run_command(int argc, char **argv, int interactive)
 
     if (strcmp(argv[0], "bench") == 0) {
         if (argc != 1) { usage(stderr); return 2; }
-        return roseta_bench();
+        return rosetta_bench();
     }
     if (strcmp(argv[0], "shell") == 0) {
-        if (argc != 1) { usage(stderr); return 2; }
-        return interactive_shell();
+        int quiet = 0, animate = 0;
+        for (int i = 1; i < argc; ++i) {
+            if (strcmp(argv[i], "--quiet") == 0 || strcmp(argv[i], "-q") == 0) quiet = 1;
+            else if (strcmp(argv[i], "--animate") == 0) animate = 1;
+            else { usage(stderr); return 2; }
+        }
+        return interactive_shell(quiet, animate);
+    }
+    if (strcmp(argv[0], "theme") == 0) {
+        if (argc > 2) { usage(stderr); return 2; }
+        char root_opt[PATH_MAX];
+        return do_theme(rosetta_find_root(root_opt, sizeof(root_opt)) == 0 ? root_opt : NULL,
+                        argc == 2 ? argv[1] : NULL);
     }
     if (strcmp(argv[0], "doctor") == 0) {
         if (argc != 1) { usage(stderr); return 2; }
         char root[PATH_MAX];
-        if (roseta_find_root(root, sizeof(root)) != 0) {
-            fprintf(stderr, "No Roseta repository found. Run 'roseta init' first.\n");
+        if (rosetta_find_root(root, sizeof(root)) != 0) {
+            fprintf(stderr, "No Rosetta repository found. Run 'rosetta init' first.\n");
             return 1;
         }
-        return roseta_doctor(root) == 0 ? 0 : 1;
+        return rosetta_doctor(root) == 0 ? 0 : 1;
     }
 
     char root[PATH_MAX];
     if (open_repository(root) != 0) return 1;
 
-    if (strcmp(argv[0], "theme") == 0) {
-        if (argc > 2) { usage(stderr); return 2; }
-        return do_theme(root, argc == 2 ? argv[1] : NULL);
-    }
     if (strcmp(argv[0], "autosave") == 0) return do_autosave(root, argc, argv);
     if (strcmp(argv[0], "tui") == 0) {
         if (argc != 1) { usage(stderr); return 2; }
-        return roseta_tui(root) == 0 ? 0 : 1;
+        return rosetta_tui(root) == 0 ? 0 : 1;
     }
 
     if (strcmp(argv[0], "add") == 0) {
-        if (argc < 2 || roseta_add_many(root, (const char *const *)&argv[1], (size_t)(argc - 1)) != 0) {
+        if (argc < 2 || rosetta_add_many(root, (const char *const *)&argv[1], (size_t)(argc - 1)) != 0) {
             fprintf(stderr, "Could not stage the requested files. Use regular files inside the repository, without '..'.\n");
             return 1;
         }
@@ -709,7 +728,7 @@ static int run_command(int argc, char **argv, int interactive)
     if (strcmp(argv[0], "remove") == 0) {
         if (argc < 2) { usage(stderr); return 2; }
         for (int i = 1; i < argc; ++i) {
-            if (roseta_remove(root, argv[i]) != 0) {
+            if (rosetta_remove(root, argv[i]) != 0) {
                 fprintf(stderr, "Could not stage removal of '%s'. Use a path that is staged or committed.\n", argv[i]);
                 return 1;
             }
@@ -737,17 +756,17 @@ static int run_command(int argc, char **argv, int interactive)
         return do_log(root, limit, has_limit, graph);
     }
     if (strcmp(argv[0], "tree") == 0) {
-        RosetaTreeOptions options;
+        RosettaTreeOptions options;
         int watch;
         unsigned int interval_ms;
         if (parse_tree_args(argc, argv, &options, &watch, &interval_ms) != 0) { usage(stderr); return 2; }
-        if (watch) return roseta_tree_watch(root, &options, interval_ms) == 0 ? 0 : 1;
+        if (watch) return rosetta_tree_watch(root, &options, interval_ms) == 0 ? 0 : 1;
         return do_tree(root, &options, 1);
     }
     if (strcmp(argv[0], "status") == 0) {
         if (argc == 2 && strcmp(argv[1], "--memory") == 0) return do_memory(root);
         if (argc != 1) { usage(stderr); return 2; }
-        RosetaTreeOptions options = {0};
+        RosettaTreeOptions options = {0};
         options.status_only = 1;
         return do_tree(root, &options, 0);
     }
@@ -771,30 +790,30 @@ static int run_command(int argc, char **argv, int interactive)
     }
     if (strcmp(argv[0], "branch") == 0) {
         if (argc > 2) { usage(stderr); return 2; }
-        return roseta_branch(root, argc == 2 ? argv[1] : NULL) == 0 ? 0 : 1;
+        return rosetta_branch(root, argc == 2 ? argv[1] : NULL) == 0 ? 0 : 1;
     }
     if (strcmp(argv[0], "checkout") == 0 || strcmp(argv[0], "merge") == 0) {
         if (argc != 2) { usage(stderr); return 2; }
-        int result = strcmp(argv[0], "checkout") == 0 ? roseta_checkout(root, argv[1])
-                                                      : roseta_merge(root, argv[1]);
+        int result = strcmp(argv[0], "checkout") == 0 ? rosetta_checkout(root, argv[1])
+                                                      : rosetta_merge(root, argv[1]);
         return result == 0 ? 0 : 1;
     }
     if (strcmp(argv[0], "gc") == 0) {
         if (argc != 1) { usage(stderr); return 2; }
-        return roseta_gc(root) == 0 ? 0 : 1;
+        return rosetta_gc(root) == 0 ? 0 : 1;
     }
     if (strcmp(argv[0], "login") == 0) {
         if (argc != 2) { usage(stderr); return 2; }
-        return roseta_login(root, argv[1]) == 0 ? 0 : 1;
+        return rosetta_login(root, argv[1]) == 0 ? 0 : 1;
     }
     if (strcmp(argv[0], "whoami") == 0) {
         if (argc != 1) { usage(stderr); return 2; }
-        return roseta_whoami(root) == 0 ? 0 : 1;
+        return rosetta_whoami(root) == 0 ? 0 : 1;
     }
     if (strcmp(argv[0], "find") == 0) {
-        RosetaFindOptions options;
+        RosettaFindOptions options;
         if (parse_find_args(argc, argv, &options) != 0) {
-            fprintf(stderr, "I couldn't understand those file filters. Try 'roseta help'.\n");
+            fprintf(stderr, "I couldn't understand those file filters. Try 'rosetta help'.\n");
             return 2;
         }
         return do_find(root, &options);
@@ -820,6 +839,7 @@ static const char *const diff_options[] = {"--staged", NULL};
 static const char *const size_options[] = {"--sort", NULL};
 static const char *const status_options[] = {"--memory", NULL};
 static const char *const autosave_options[] = {"--every", NULL};
+static const char *const shell_options[] = {"--quiet", "-q", "--animate", NULL};
 static const char *const *active_options;
 
 static const char *const *options_for(const char *command)
@@ -832,6 +852,7 @@ static const char *const *options_for(const char *command)
     if (strcmp(command, "size") == 0) return size_options;
     if (strcmp(command, "status") == 0) return status_options;
     if (strcmp(command, "autosave") == 0) return autosave_options;
+    if (strcmp(command, "shell") == 0) return shell_options;
     return NULL;
 }
 
@@ -872,212 +893,50 @@ static char **command_completion(const char *text, int start, int end)
     return rl_completion_matches(text, rl_filename_completion_function);
 }
 
-static int split_line(char *line, char **words, size_t capacity, int *count)
+static int cb_is_rosetta_command(const char *word)
 {
-    size_t used = 0;
-    char *read = line;
-    char *write = line;
-    while (*read != '\0') {
-        while (isspace((unsigned char)*read)) read++;
-        if (*read == '\0') break;
-        if (used + 1 >= capacity) return -1;
-        words[used++] = write;
-        char quote = '\0';
-        while (*read != '\0') {
-            if (quote == '\0' && isspace((unsigned char)*read)) break;
-            if (*read == '\'' || *read == '"') {
-                if (quote == '\0') { quote = *read++; continue; }
-                if (quote == *read) { quote = '\0'; read++; continue; }
-            }
-            if (*read == '\\' && quote != '\'' && read[1] != '\0') {
-                read++;
-                *write++ = *read++;
-                continue;
-            }
-            *write++ = *read++;
-        }
-        int at_end = *read == '\0';
-        *write++ = '\0';
-        if (!at_end) read++;
-    }
-    words[used] = NULL;
-    *count = (int)used;
-    return 0;
+    if (word == NULL) return 0;
+    return lookup_command(word) != NULL || strcmp(word, "help") == 0;
 }
 
-static void history_path(char *path, size_t capacity)
+static int cb_is_plain_english(const char *raw_line)
 {
-    char root[PATH_MAX];
-    int written;
-    if (roseta_find_root(root, sizeof(root)) == 0) {
-        written = snprintf(path, capacity, "%s/.roseta/history", root);
-    } else {
-        const char *home = getenv("HOME");
-        written = snprintf(path, capacity, "%s/.roseta_history", home != NULL ? home : ".");
-    }
-    if (written < 0 || (size_t)written >= capacity) path[0] = '\0';
+    RosettaIntent intent;
+    return raw_line != NULL && rosetta_parse_plain_english(raw_line, &intent);
 }
 
-static void load_history(void)
+static int cb_run_rosetta(int argc, char **argv, int interactive, const char *raw_line)
 {
-    stifle_history(1000);
-    char path[PATH_MAX];
-    history_path(path, sizeof(path));
-    (void)read_history(path);
+    RosettaIntent intent;
+    if (raw_line != NULL && rosetta_parse_plain_english(raw_line, &intent))
+        return execute_intent(&intent, interactive);
+    return run_command(argc, argv, interactive);
 }
 
-static void save_history(void)
+static int interactive_shell(int quiet, int animate)
 {
-    char path[PATH_MAX];
-    history_path(path, sizeof(path));
-    (void)write_history(path);
-    (void)history_truncate_file(path, 1000);
-}
-
-static int compare_names(const void *left, const void *right)
-{
-    return strcmp(*(const char *const *)left, *(const char *const *)right);
-}
-
-static int shell_ls(const char *path)
-{
-    const char *target = (path == NULL || path[0] == '\0') ? "." : path;
-    DIR *dir = opendir(target);
-    if (dir == NULL) {
-        fprintf(stderr, "ls: cannot open '%s'\n", target);
-        return 1;
-    }
-    char **names = NULL;
-    size_t used = 0;
-    struct dirent *entry;
-    while ((entry = readdir(dir)) != NULL) {
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) continue;
-        char **grown = realloc(names, (used + 1) * sizeof(*names));
-        if (grown == NULL) break;
-        names = grown;
-        names[used] = strdup(entry->d_name);
-        if (names[used] == NULL) break;
-        used++;
-    }
-    (void)closedir(dir);
-    qsort(names, used, sizeof(*names), compare_names);
-    for (size_t i = 0; i < used; ++i) {
-        char full[PATH_MAX];
-        struct stat status;
-        int is_dir = 0;
-        int written = snprintf(full, sizeof(full), "%s/%s", target, names[i]);
-        if (written >= 0 && (size_t)written < sizeof(full) && stat(full, &status) == 0)
-            is_dir = S_ISDIR(status.st_mode);
-        printf("%s%s\n", names[i], is_dir ? "/" : "");
-        free(names[i]);
-    }
-    free(names);
-    return 0;
-}
-
-static int shell_builtin(int count, char **words)
-{
-    if (strcmp(words[0], "cd") == 0) {
-        const char *target = count > 1 ? words[1] : getenv("HOME");
-        if (count > 2) { fprintf(stderr, "cd: too many arguments\n"); return 1; }
-        if (target == NULL || chdir(target) != 0) {
-            fprintf(stderr, "cd: cannot change to '%s'\n", target != NULL ? target : "");
-            return 1;
-        }
-        return 0;
-    }
-    if (strcmp(words[0], "pwd") == 0) {
-        char current[PATH_MAX];
-        if (count != 1) { fprintf(stderr, "pwd: no arguments expected\n"); return 1; }
-        if (getcwd(current, sizeof(current)) == NULL) { fprintf(stderr, "pwd: cannot read the current directory\n"); return 1; }
-        puts(current);
-        return 0;
-    }
-    if (strcmp(words[0], "ls") == 0) {
-        if (count > 2) { fprintf(stderr, "ls: one path at a time\n"); return 1; }
-        return shell_ls(count == 2 ? words[1] : NULL);
-    }
-    return -1;
-}
-
-static int interactive_shell(void)
-{
-    /*
-     * Inside the shell the terminal is shared with readline. A pager would
-     * steal the next typed line as a key press, so keep output on the
-     * scrollback here; standalone commands still page.
-     */
-    (void)setenv("ROSETA_NO_PAGER", "1", 0);
     rl_attempted_completion_function = command_completion;
-    load_history();
-    for (;;) {
-        char *line = readline("roseta> ");
-        if (line == NULL) break;
-        if (*line != '\0') add_history(line);
-
-        /* Keep the original text: split_line() rewrites the buffer in place. */
-        char *raw = strdup(line);
-        if (raw == NULL) { free(line); continue; }
-        RosetaIntent intent;
-        int have_intent = roseta_parse_plain_english(raw, &intent);
-        char *words[256];
-        int count = 0;
-        if (split_line(line, words, 256, &count) != 0 || count == 0) { free(raw); free(line); continue; }
-        if (strcmp(words[0], "exit") == 0 || strcmp(words[0], "quit") == 0) { free(raw); free(line); break; }
-
-        int builtin = shell_builtin(count, words);
-        if (builtin >= 0) {
-            free(raw);
-            free(line);
-            continue;
-        }
-
-        int result;
-        if (have_intent) {
-            result = execute_intent(&intent, 1);
-        } else if (lookup_command(words[0]) != NULL || strcmp(words[0], "help") == 0) {
-            result = run_command(count, words, 1);
-        } else {
-            int reserved = run_reserved(words[0], 1);
-            if (reserved >= 0) {
-                result = reserved;
-            } else {
-                const char *corrected = strlen(words[0]) >= 2 ? roseta_fuzzy_command_name(words[0]) : NULL;
-                if (corrected != NULL) {
-                    char question[128];
-                    snprintf(question, sizeof(question), "Did you mean '%s'? [y/N] ", corrected);
-                    if (ask_yes_no(question)) {
-                        words[0] = (char *)corrected;
-                        result = run_command(count, words, 1);
-                    } else {
-                        result = 0;
-                    }
-                } else {
-                    const char *phrase = roseta_fuzzy_phrase(raw);
-                    if (phrase != NULL) {
-                        memset(&intent, 0, sizeof(intent));
-                        intent.command = phrase;
-                        result = execute_intent(&intent, 1);
-                    } else {
-                        result = guided_mode(raw, 1);
-                    }
-                }
-            }
-        }
-        free(raw);
-        free(line);
-        if (result == -2) break;
-    }
-    save_history();
-    return 0;
+    RosettaShellCallbacks callbacks = {
+        cb_is_rosetta_command,
+        cb_is_plain_english,
+        cb_run_rosetta
+    };
+    return rosetta_shell_loop(quiet, animate, &callbacks);
 }
 
 int main(int argc, char **argv)
 {
     if (argc == 1) {
-        if (isatty(STDIN_FILENO)) return interactive_shell();
+        if (isatty(STDIN_FILENO)) return interactive_shell(0, 0);
         usage(stderr);
         return 2;
     }
+    int quiet = 0, animate = 0, only_shell_flags = 1;
+    for (int i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "--quiet") == 0 || strcmp(argv[i], "-q") == 0) quiet = 1;
+        else if (strcmp(argv[i], "--animate") == 0) animate = 1;
+        else { only_shell_flags = 0; break; }
+    }
+    if (only_shell_flags) return interactive_shell(quiet, animate);
     return run_command(argc - 1, &argv[1], isatty(STDIN_FILENO));
 }

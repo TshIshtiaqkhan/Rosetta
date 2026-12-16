@@ -29,7 +29,7 @@ static int read_head_id(const char *root, char id[65])
     char path[PATH_MAX];
     FILE *file;
     id[0] = '\0';
-    if (path_join(root, ".roseta/refs/HEAD", path, sizeof(path)) != 0) return -1;
+    if (path_join(root, ".rosetta/refs/HEAD", path, sizeof(path)) != 0) return -1;
     file = fopen(path, "rb");
     if (file == NULL) return errno == ENOENT ? 0 : -1;
     char buffer[80];
@@ -90,13 +90,13 @@ static int object_text(const char *root, const char *hash, char **data, size_t *
     }
     unsigned char *contents;
     size_t size;
-    if (roseta_read_object(root, hash, &contents, &size) != 0) return -1;
+    if (rosetta_read_object(root, hash, &contents, &size) != 0) return -1;
     *data = (char *)contents;
     *length = size;
     return 0;
 }
 
-static int entry_hash(const RosetaEntries *entries, const char *path, char hash[65])
+static int entry_hash(const RosettaEntries *entries, const char *path, char hash[65])
 {
     for (size_t i = 0; i < entries->count; ++i) {
         if (strcmp(entries->items[i].path, path) == 0 && !entries->items[i].deleted) {
@@ -212,7 +212,7 @@ static int diff_text(const char *old_text, size_t old_length, const char *new_te
     return 0;
 }
 
-static int diff_one(const char *root, const char *path, const RosetaEntries *snapshot, const RosetaEntries *index,
+static int diff_one(const char *root, const char *path, const RosettaEntries *snapshot, const RosettaEntries *index,
                     int staged, int print_header)
 {
     char old_hash[65], new_hash[65];
@@ -245,25 +245,25 @@ static int diff_one(const char *root, const char *path, const RosetaEntries *sna
     return result == 0 ? 1 : -1;
 }
 
-int roseta_diff(const char *root, const char *path, int staged)
+int rosetta_diff(const char *root, const char *path, int staged)
 {
     char head[65];
     if (read_head_id(root, head) != 0) return -1;
-    RosetaEntries snapshot = {0};
+    RosettaEntries snapshot = {0};
     if (head[0] != '\0') {
-        RosetaCommit commit;
-        if (roseta_load_commit(root, head, &commit) != 0) return -1;
+        RosettaCommit commit;
+        if (rosetta_load_commit(root, head, &commit) != 0) return -1;
         snapshot = commit.entries;
         commit.entries.items = NULL;
         commit.entries.count = 0;
-        roseta_commit_free(&commit);
+        rosetta_commit_free(&commit);
     }
-    RosetaEntries index = {0};
+    RosettaEntries index = {0};
     if (staged) {
         char index_path[PATH_MAX];
-        if (path_join(root, ".roseta/index", index_path, sizeof(index_path)) != 0 ||
-            roseta_load_entries(index_path, &index) != 0) {
-            roseta_entries_free(&snapshot);
+        if (path_join(root, ".rosetta/index", index_path, sizeof(index_path)) != 0 ||
+            rosetta_load_entries(index_path, &index) != 0) {
+            rosetta_entries_free(&snapshot);
             return -1;
         }
     }
@@ -271,18 +271,18 @@ int roseta_diff(const char *root, const char *path, int staged)
     int changed = 0;
     if (path != NULL) {
         int result = diff_one(root, path, &snapshot, &index, staged, 1);
-        if (result < 0) { roseta_entries_free(&snapshot); roseta_entries_free(&index); return -1; }
+        if (result < 0) { rosetta_entries_free(&snapshot); rosetta_entries_free(&index); return -1; }
         changed = result;
     } else {
         for (size_t i = 0; i < snapshot.count; ++i) {
             if (snapshot.items[i].deleted) continue;
             int result = diff_one(root, snapshot.items[i].path, &snapshot, &index, staged, 1);
-            if (result < 0) { roseta_entries_free(&snapshot); roseta_entries_free(&index); return -1; }
+            if (result < 0) { rosetta_entries_free(&snapshot); rosetta_entries_free(&index); return -1; }
             changed += result;
         }
     }
-    roseta_entries_free(&snapshot);
-    roseta_entries_free(&index);
+    rosetta_entries_free(&snapshot);
+    rosetta_entries_free(&index);
     if (changed == 0) puts("No changes to show.");
     return 0;
 }

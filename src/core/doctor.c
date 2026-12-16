@@ -88,28 +88,28 @@ static int commit_exists(const char *root, const char *id)
 {
     char path[PATH_MAX];
     char relative[96];
-    int written = snprintf(relative, sizeof(relative), ".roseta/commits/%s", id);
+    int written = snprintf(relative, sizeof(relative), ".rosetta/commits/%s", id);
     if (written < 0 || (size_t)written >= sizeof(relative) ||
         metadata_path(root, relative, path, sizeof(path)) != 0) return 0;
     struct stat status;
     return stat(path, &status) == 0 && S_ISREG(status.st_mode);
 }
 
-static int check_object(DoctorReport *report, RosetaHashTable *checked, const char *root,
+static int check_object(DoctorReport *report, RosettaHashTable *checked, const char *root,
                         const char *hash, const char *context)
 {
     if (!valid_hash(hash)) {
         problem(report, "%s refers to an invalid object name '%s'", context, hash == NULL ? "" : hash);
         return -1;
     }
-    if (roseta_hash_table_contains(checked, hash)) return 0;
-    if (roseta_hash_table_insert(checked, hash) != 0) {
+    if (rosetta_hash_table_contains(checked, hash)) return 0;
+    if (rosetta_hash_table_insert(checked, hash) != 0) {
         problem(report, "ran out of memory while checking objects");
         return -1;
     }
     unsigned char *data;
     size_t length;
-    if (roseta_read_object(root, hash, &data, &length) != 0) {
+    if (rosetta_read_object(root, hash, &data, &length) != 0) {
         problem(report, "%s refers to object %.12s, which is missing or corrupt", context, hash);
         return -1;
     }
@@ -118,8 +118,8 @@ static int check_object(DoctorReport *report, RosetaHashTable *checked, const ch
     return 0;
 }
 
-static int check_entries(DoctorReport *report, RosetaHashTable *checked, const char *root,
-                         const RosetaEntries *entries, const char *context)
+static int check_entries(DoctorReport *report, RosettaHashTable *checked, const char *root,
+                         const RosettaEntries *entries, const char *context)
 {
     int result = 0;
     for (size_t i = 0; i < entries->count; ++i) {
@@ -132,8 +132,8 @@ static int check_entries(DoctorReport *report, RosetaHashTable *checked, const c
 static void check_layout(DoctorReport *report, const char *root)
 {
     static const char *const required[] = {
-        ".roseta", ".roseta/objects", ".roseta/commits", ".roseta/refs",
-        ".roseta/index", ".roseta/refs/HEAD", ".roseta/config",
+        ".rosetta", ".rosetta/objects", ".rosetta/commits", ".rosetta/refs",
+        ".rosetta/index", ".rosetta/refs/HEAD", ".rosetta/config",
     };
     int missing = 0;
     for (size_t i = 0; i < sizeof(required) / sizeof(required[0]); ++i) {
@@ -147,10 +147,10 @@ static void check_layout(DoctorReport *report, const char *root)
     if (!missing) puts("  repository layout: ok");
 }
 
-static void check_objects(DoctorReport *report, RosetaHashTable *checked, const char *root)
+static void check_objects(DoctorReport *report, RosettaHashTable *checked, const char *root)
 {
     char directory[PATH_MAX];
-    if (metadata_path(root, ".roseta/objects", directory, sizeof(directory)) != 0) return;
+    if (metadata_path(root, ".rosetta/objects", directory, sizeof(directory)) != 0) return;
     DIR *dir = opendir(directory);
     if (dir == NULL) return;
     struct dirent *entry;
@@ -164,17 +164,17 @@ static void check_objects(DoctorReport *report, RosetaHashTable *checked, const 
     printf("  objects: %zu stored file%s checked\n", files, files == 1 ? "" : "s");
 }
 
-static void check_commits(DoctorReport *report, RosetaHashTable *checked, const char *root)
+static void check_commits(DoctorReport *report, RosettaHashTable *checked, const char *root)
 {
     char directory[PATH_MAX];
-    if (metadata_path(root, ".roseta/commits", directory, sizeof(directory)) != 0) return;
+    if (metadata_path(root, ".rosetta/commits", directory, sizeof(directory)) != 0) return;
     DIR *dir = opendir(directory);
     if (dir == NULL) return;
     struct dirent *entry;
     while ((entry = readdir(dir)) != NULL) {
         if (entry->d_name[0] == '.' || !valid_hash(entry->d_name)) continue;
-        RosetaCommit commit;
-        if (roseta_load_commit(root, entry->d_name, &commit) != 0) {
+        RosettaCommit commit;
+        if (rosetta_load_commit(root, entry->d_name, &commit) != 0) {
             problem(report, "snapshot %.12s cannot be read", entry->d_name);
             continue;
         }
@@ -184,7 +184,7 @@ static void check_commits(DoctorReport *report, RosetaHashTable *checked, const 
         if (commit.merge_parent[0] != '\0' && !commit_exists(root, commit.merge_parent))
             problem(report, "snapshot %.12s has a missing merge parent %.12s", commit.id, commit.merge_parent);
         if (check_entries(report, checked, root, &commit.entries, "a snapshot") != 0) { }
-        roseta_commit_free(&commit);
+        rosetta_commit_free(&commit);
     }
     (void)closedir(dir);
     printf("  snapshots: %zu checked\n", report->commits);
@@ -211,9 +211,9 @@ static void check_ref_file(DoctorReport *report, const char *root, const char *p
 static void check_refs(DoctorReport *report, const char *root)
 {
     char path[PATH_MAX];
-    if (metadata_path(root, ".roseta/refs/HEAD", path, sizeof(path)) == 0)
+    if (metadata_path(root, ".rosetta/refs/HEAD", path, sizeof(path)) == 0)
         check_ref_file(report, root, path, "HEAD");
-    if (metadata_path(root, ".roseta/refs", path, sizeof(path)) == 0) {
+    if (metadata_path(root, ".rosetta/refs", path, sizeof(path)) == 0) {
         DIR *dir = opendir(path);
         if (dir != NULL) {
             struct dirent *entry;
@@ -232,7 +232,7 @@ static void check_refs(DoctorReport *report, const char *root)
             (void)closedir(dir);
         }
     }
-    if (metadata_path(root, ".roseta/refs/heads", path, sizeof(path)) == 0) {
+    if (metadata_path(root, ".rosetta/refs/heads", path, sizeof(path)) == 0) {
         DIR *dir = opendir(path);
         if (dir != NULL) {
             struct dirent *entry;
@@ -251,24 +251,24 @@ static void check_refs(DoctorReport *report, const char *root)
     printf("  branches and HEAD: %zu reference%s checked\n", report->refs, report->refs == 1 ? "" : "s");
 }
 
-static void check_index(DoctorReport *report, RosetaHashTable *checked, const char *root)
+static void check_index(DoctorReport *report, RosettaHashTable *checked, const char *root)
 {
     char path[PATH_MAX];
-    RosetaEntries entries = {0};
-    if (metadata_path(root, ".roseta/index", path, sizeof(path)) != 0) return;
-    if (roseta_load_entries(path, &entries) != 0) {
+    RosettaEntries entries = {0};
+    if (metadata_path(root, ".rosetta/index", path, sizeof(path)) != 0) return;
+    if (rosetta_load_entries(path, &entries) != 0) {
         problem(report, "the staging area cannot be read");
         return;
     }
     (void)check_entries(report, checked, root, &entries, "the staging area");
-    roseta_entries_free(&entries);
+    rosetta_entries_free(&entries);
     puts("  staging area: ok");
 }
 
-static void check_undo(DoctorReport *report, RosetaHashTable *checked, const char *root)
+static void check_undo(DoctorReport *report, RosettaHashTable *checked, const char *root)
 {
     char directory[PATH_MAX];
-    if (metadata_path(root, ".roseta/undo", directory, sizeof(directory)) != 0) return;
+    if (metadata_path(root, ".rosetta/undo", directory, sizeof(directory)) != 0) return;
     DIR *dir = opendir(directory);
     if (dir == NULL) {
         if (errno == ENOENT) puts("  undo snapshots: none");
@@ -301,10 +301,10 @@ static void check_undo(DoctorReport *report, RosetaHashTable *checked, const cha
             int written = snprintf(path, sizeof(path), "%s/%s", directory, entry->d_name);
             if (written < 0 || (size_t)written >= sizeof(path)) continue;
             files++;
-            RosetaEntries entries = {0};
-            if (roseta_load_entries(path, &entries) != 0) problem(report, "an undo staging snapshot cannot be read");
+            RosettaEntries entries = {0};
+            if (rosetta_load_entries(path, &entries) != 0) problem(report, "an undo staging snapshot cannot be read");
             else (void)check_entries(report, checked, root, &entries, "an undo snapshot");
-            roseta_entries_free(&entries);
+            rosetta_entries_free(&entries);
         }
     }
     (void)closedir(dir);
@@ -315,20 +315,20 @@ static void check_journal(DoctorReport *report, const char *root)
 {
     char path[PATH_MAX], legacy[PATH_MAX];
     struct stat status;
-    int has_journal = metadata_path(root, ".roseta/journal.log", path, sizeof(path)) == 0 &&
+    int has_journal = metadata_path(root, ".rosetta/journal.log", path, sizeof(path)) == 0 &&
                       stat(path, &status) == 0;
-    int has_legacy = metadata_path(root, ".roseta/commit.txn", legacy, sizeof(legacy)) == 0 &&
+    int has_legacy = metadata_path(root, ".rosetta/commit.txn", legacy, sizeof(legacy)) == 0 &&
                      stat(legacy, &status) == 0;
     if (has_journal)
-        problem(report, "an interrupted commit is waiting; the next Roseta command will recover it");
+        problem(report, "an interrupted commit is waiting; the next Rosetta command will recover it");
     else if (has_legacy)
-        problem(report, "an old-format journal is waiting; the next Roseta command will migrate and recover it");
+        problem(report, "an old-format journal is waiting; the next Rosetta command will migrate and recover it");
 }
 
 static void check_lock(DoctorReport *report, const char *root)
 {
     char path[PATH_MAX];
-    if (metadata_path(root, ".roseta/lock", path, sizeof(path)) != 0) return;
+    if (metadata_path(root, ".rosetta/lock", path, sizeof(path)) != 0) return;
     int fd = open(path, O_RDWR | O_CLOEXEC);
     if (fd < 0) {
         if (errno == ENOENT) puts("  lock: free (no lock file)");
@@ -336,7 +336,7 @@ static void check_lock(DoctorReport *report, const char *root)
         return;
     }
     if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
-        if (errno == EWOULDBLOCK) puts("  lock: held by another Roseta process right now");
+        if (errno == EWOULDBLOCK) puts("  lock: held by another Rosetta process right now");
         else problem(report, "cannot check the lock file");
     } else {
         (void)flock(fd, LOCK_UN);
@@ -348,7 +348,7 @@ static void check_lock(DoctorReport *report, const char *root)
 static void check_autosave(DoctorReport *report, const char *root)
 {
     char path[PATH_MAX];
-    if (metadata_path(root, ".roseta/autosave.pid", path, sizeof(path)) != 0) return;
+    if (metadata_path(root, ".rosetta/autosave.pid", path, sizeof(path)) != 0) return;
     char *data;
     size_t length;
     if (read_text(path, &data, &length) != 0) {
@@ -367,7 +367,7 @@ static void check_autosave(DoctorReport *report, const char *root)
     if (kill((pid_t)pid, 0) == 0) {
         printf("  auto-save: running as process %ld\n", pid);
     } else if (errno == ESRCH) {
-        problem(report, "stale auto-save process file for process %ld; run 'roseta autosave off'", pid);
+        problem(report, "stale auto-save process file for process %ld; run 'rosetta autosave off'", pid);
     } else {
         printf("  auto-save: process %ld belongs to another user\n", pid);
     }
@@ -376,16 +376,16 @@ static void check_autosave(DoctorReport *report, const char *root)
 static void check_config(DoctorReport *report, const char *root)
 {
     char author[128];
-    if (roseta_config_author(root, author, sizeof(author)) != 0 || author[0] == '\0')
-        problem(report, "the author name is missing from .roseta/config; run 'roseta login <name>'");
+    if (rosetta_config_author(root, author, sizeof(author)) != 0 || author[0] == '\0')
+        problem(report, "the author name is missing from .rosetta/config; run 'rosetta login <name>'");
 }
 
-int roseta_doctor(const char *root)
+int rosetta_doctor(const char *root)
 {
     if (root == NULL) return -1;
     DoctorReport report = {0};
-    RosetaHashTable checked;
-    roseta_hash_table_init(&checked);
+    RosettaHashTable checked;
+    rosetta_hash_table_init(&checked);
 
     puts("Checking your project...");
     check_layout(&report, root);
@@ -399,7 +399,7 @@ int roseta_doctor(const char *root)
     check_autosave(&report, root);
     check_config(&report, root);
 
-    roseta_hash_table_free(&checked);
+    rosetta_hash_table_free(&checked);
     if (report.problems == 0) {
         puts("Everything looks healthy.");
         return 0;
